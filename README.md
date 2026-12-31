@@ -6,7 +6,7 @@ The app is still a demo: no server, real payments or real accounts yet.
 
 ## Run it
 
-Use Flutter 3.47 (the version in `.github/workflows/checks.yml`).
+Use Flutter 3.50 (the version in `.github/workflows/checks.yml`).
 
 ```bash
 flutter pub get
