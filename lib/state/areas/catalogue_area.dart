@@ -10,18 +10,26 @@ mixin CatalogueArea on StoreBase {
   List<EventItem> events = [];
   List<Playlist> moods = [];
   List<ReelPost> reels = [];
+  List<HomeSlot> home = [];
+
+  /// True while the app shows invented music instead of the live catalogue.
+  bool demo = true;
 
   /// Songs added from this phone. They never leave it.
   final List<Track> local = [];
   final Release localRelease = Release(id: 'local', artistId: 'local', title: 'On this device', type: RType.album, genre: 'World', year: 2026, tracks: [], local: true);
 
+  /// Replaces what came from the server and keeps what was made on this phone.
   void applyCatalogue(Catalogue c) {
+    demo = c.demo;
+    home = c.home;
     artists = c.artists;
-    releases = c.releases;
-    events = c.events;
+    releases = [...mine.where((r) => !c.releases.any((x) => x.id == r.id)), ...c.releases];
+    events = [...myEvents.where((e) => !c.events.any((x) => x.id == e.id)), ...c.events];
     moods = c.moods;
-    reels = c.reels;
+    reels = [...reels.where((r) => r.artistId == kMe && !c.reels.any((x) => x.id == r.id)), ...c.reels];
   }
+
   void addReel({required String caption, required String videoName, String? videoPath, String trackId = ''}) {
     reels.insert(0, ReelPost(
       id: 'reel${DateTime.now().microsecondsSinceEpoch}', artistId: kMe,
@@ -42,7 +50,10 @@ mixin CatalogueArea on StoreBase {
     notifyListeners();
   }
   Artist get me => artists.firstWhere((a) => a.id == kMe);
-  Artist artist(String id) => artists.firstWhere((a) => a.id == id, orElse: () => artists.first);
+  Artist artist(String id) => artists.firstWhere((a) => a.id == id, orElse: () => _house);
+
+  /// Stands in for a show with no artist, or an artist no longer listed.
+  static final _house = Artist('', 'Mambanda', '', '', 0, 0, '');
   Release? rel(String id) => releases.where((r) => r.id == id).firstOrNull;
   EventItem? ev(String id) => events.where((e) => e.id == id).firstOrNull;
   (Track, Release)? trackById(String id) {

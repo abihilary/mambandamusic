@@ -44,7 +44,7 @@ class ArtistPage extends ConsumerWidget {
               title: Text(a.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: display(17)),
               titlePadding: const EdgeInsetsDirectional.only(start: 72, end: 56, bottom: 16),
               background: Stack(fit: StackFit.expand, children: [
-                CoverArt('av${a.id}', radius: 0),
+                CoverArt('av${a.id}', radius: 0, path: a.photo),
                 const DecoratedBox(
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
@@ -55,7 +55,7 @@ class ArtistPage extends ConsumerWidget {
                     ),
                   ),
                 ),
-                Positioned(
+                if (a.listeners > 0) Positioned(
                   left: 20,
                   bottom: 64,
                   child: Text(
@@ -176,7 +176,7 @@ class ArtistPage extends ConsumerWidget {
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     ClipRRect(
                       borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
-                      child: AspectRatio(aspectRatio: 1.65, child: CoverArt('av${a.id}', radius: 0)),
+                      child: AspectRatio(aspectRatio: 1.65, child: CoverArt('av${a.id}', radius: 0, path: a.photo)),
                     ),
                     Padding(
                       padding: const EdgeInsets.all(16),
@@ -185,7 +185,7 @@ class ArtistPage extends ConsumerWidget {
                           Expanded(child: Text(a.name, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900))),
                           OutlinedButton(onPressed: () => s.toggleFollow(id), child: Text(following ? 'Following' : 'Follow')),
                         ]),
-                        Text('${compact(a.listeners)} monthly listeners', style: const TextStyle(color: C.mute)),
+                        if (a.listeners > 0) Text('${compact(a.listeners)} monthly listeners', style: const TextStyle(color: C.mute)),
                         const SizedBox(height: 14),
                         Text(a.bio, maxLines: 5, overflow: TextOverflow.ellipsis, style: const TextStyle(color: C.mute, height: 1.45)),
                       ]),

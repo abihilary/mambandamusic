@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../core/fmt.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../data/seed.dart';
@@ -36,33 +37,47 @@ class _HomePageState extends ConsumerState<HomePage> {
     final sponsoredRelease = sponsored == null ? null : s.rel(sponsored.target);
     final recent = s.recent.map(s.rel).whereType<Release>().toList();
     final slides = <_HeroSlide>[];
+    for (final h in s.home) {
+      final r = h.releaseId == null ? null : s.rel(h.releaseId!);
+      final e = h.eventId == null ? null : s.ev(h.eventId!);
+      if (r == null && e == null) continue;
+      final detail = h.subtitle.isNotEmpty ? h.subtitle : r != null ? s.artist(r.artistId).name : fmtDate(e!.date);
+      slides.add(_HeroSlide(
+        title: h.title, subtitle: h.sponsored ? 'Sponsored · $detail' : detail,
+        cover: r?.id ?? 'ev${e!.id}', path: r != null ? r.coverPath : e!.cover,
+        onTap: () => context.push(r != null ? '/album/${r.id}' : '/event/${e!.id}'),
+      ));
+    }
     if (sponsoredRelease != null) {
       slides.add(_HeroSlide(
         title: sponsoredRelease.title,
         subtitle: 'Sponsored · ${s.artist(sponsoredRelease.artistId).name} · ${sponsoredRelease.type.label}',
-        cover: sponsoredRelease.id, onTap: () => context.push('/album/${sponsoredRelease.id}'),
+        cover: sponsoredRelease.id, path: sponsoredRelease.coverPath, onTap: () => context.push('/album/${sponsoredRelease.id}'),
       ));
     }
     if (!s.prem) {
       slides.add(_HeroSlide(
         title: 'Your music, uninterrupted',
-        subtitle: 'Mambanda Premium: no ads and high-quality audio for 1,000 FCFA a month.',
-        cover: albums.isNotEmpty ? albums.first.id : 'premium',
+        subtitle: 'Mambanda Premium: no ads and high-quality audio for ${s.money(s.prices.premium.first.price)} a month.',
+        cover: albums.isNotEmpty ? albums.first.id : 'premium', path: albums.firstOrNull?.coverPath,
         onTap: () => context.go('/premium'),
       ));
     }
     for (final r in albums.take(3)) {
-      if (r.id == sponsoredRelease?.id) continue;
+      if (r.id == sponsoredRelease?.id || s.home.any((h) => h.releaseId == r.id)) continue;
       slides.add(_HeroSlide(
         title: r.title,
-        subtitle: '${s.artist(r.artistId).name} · ${r.genre}', cover: r.id,
+        subtitle: '${s.artist(r.artistId).name} · ${r.genre}', cover: r.id, path: r.coverPath,
         onTap: () => context.push('/album/${r.id}'),
       ));
     }
 
     return Scaffold(
       body: SafeArea(
-        child: ListView(padding: const EdgeInsets.only(bottom: 28), children: [
+        child: RefreshIndicator(onRefresh: () async {
+          final ok = await s.refresh();
+          if (!ok && context.mounted) toast(context, 'Could not refresh. Check your connection.', bad: true);
+        }, child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.only(bottom: 28), children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 8, 4, 12),
             child: Row(children: [
@@ -78,8 +93,13 @@ class _HomePageState extends ConsumerState<HomePage> {
             const SectionHead('Featured for you'),
             _HeroCarousel(key: ValueKey(slides.map((slide) => slide.cover).join('|')), slides: slides),
           ],
-          const SectionHead('Reels'),
-          const ReelsSection(),
+          if (live.isEmpty) genre == 'All'
+              ? const Empty(Icons.library_music_outlined, 'Music is on its way', 'The first releases will show here. Pull down to check again.')
+              : Empty(Icons.library_music_outlined, 'No $genre yet', 'Try another genre.'),
+          if (s.reels.isNotEmpty) ...[
+            const SectionHead('Reels'),
+            const ReelsSection(),
+          ],
           if (recent.isNotEmpty) ...[
             const SectionHead('Pick up where you left off'),
             HScroll(height: 200, children: [for (final r in recent) ReleaseCard(r)]),
@@ -92,13 +112,13 @@ class _HomePageState extends ConsumerState<HomePage> {
             const SectionHead('Popular singles'),
             HScroll(height: 210, children: [for (final r in singles.take(8)) ReleaseCard(r)]),
           ],
-          if (chart.isNotEmpty) ...[
+          if (s.demo && chart.isNotEmpty) ...[
             const SectionHead('Top 10 · simulated chart'),
             for (var i = 0; i < chart.length && i < 10; i++)
               TrackTile(chart[i].t, chart[i].r, index: i, queue: chart, queueIndex: i),
           ],
-          const SectionHead('Made for you'),
-          HScroll(height: 164, children: [
+          if (s.moods.isNotEmpty) const SectionHead('Made for you'),
+          if (s.moods.isNotEmpty) HScroll(height: 164, children: [
             for (final m in s.moods)
               GestureDetector(
                 onTap: () {
@@ -115,11 +135,13 @@ class _HomePageState extends ConsumerState<HomePage> {
             const SectionHead('New releases'),
             HScroll(height: 210, children: [for (final r in newest.take(8)) ReleaseCard(r)]),
           ],
-          const SectionHead('Popular artists'),
-          HScroll(height: 140, children: [for (final a in s.artists.where((a) => a.id != kMe).take(8)) ArtistBubble(a)]),
-          SectionHead('Shows near you', action: 'See all', onAction: () => context.go('/market')),
+          if (s.artists.length > 1) ...[
+            const SectionHead('Artists'),
+            HScroll(height: 140, children: [for (final a in s.artists.where((a) => a.id != kMe).take(8)) ArtistBubble(a)]),
+          ],
+          if (s.events.isNotEmpty) SectionHead('Shows near you', action: 'See all', onAction: () => context.go('/market')),
           for (final e in s.events.take(3)) Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 10), child: EventCard(e)),
-        ]),
+        ])),
       ),
     );
   }
@@ -127,8 +149,9 @@ class _HomePageState extends ConsumerState<HomePage> {
 }
 
 class _HeroSlide {
-  const _HeroSlide({required this.title, required this.subtitle, required this.cover, required this.onTap});
+  const _HeroSlide({required this.title, required this.subtitle, required this.cover, required this.onTap, this.path});
   final String title, subtitle, cover;
+  final String? path;
   final VoidCallback onTap;
 }
 
@@ -179,7 +202,7 @@ class _HeroCarouselState extends State<_HeroCarousel> {
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(20),
                     child: Stack(fit: StackFit.expand, children: [
-                      CoverArt(slide.cover, radius: 0),
+                      CoverArt(slide.cover, radius: 0, path: slide.path),
                       DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
                         begin: Alignment.centerRight, end: Alignment.centerLeft,
                         colors: [Colors.black.withAlpha(80), Colors.black.withAlpha(235)],

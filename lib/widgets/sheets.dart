@@ -30,7 +30,7 @@ class _CartSheet extends ConsumerWidget {
             for (final l in L)
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                leading: CoverArt(l.seed, size: 48, radius: 8),
+                leading: CoverArt(l.seed, size: 48, radius: 8, path: l.cover),
                 title: Text(l.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)),
                 subtitle: Text(l.sub, maxLines: 1, overflow: TextOverflow.ellipsis),
                 trailing: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -40,7 +40,7 @@ class _CartSheet extends ConsumerWidget {
               ),
             const Divider(),
             Row2('Subtotal', s.money(s.subTotal)),
-            if (s.bookingFee > 0) Row2('Ticket booking fee (5%)', s.money(s.bookingFee)),
+            if (s.bookingFee > 0) Row2('Ticket booking fee (${pct(s.prices.bookingFeePct)})', s.money(s.bookingFee)),
             Row2('Total', s.money(s.cartTotal), bold: true),
             const SizedBox(height: 12),
             FilledButton(

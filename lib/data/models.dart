@@ -6,17 +6,42 @@ class PremiumOption {
   final int price;
 }
 
-const premiumOptions = <PremiumOption>[
-  PremiumOption(id: 'individual', name: 'Individual', accounts: '1 Premium account', price: 1000),
-  PremiumOption(id: 'student', name: 'Student', accounts: '1 discounted Premium account', price: 500),
-  PremiumOption(id: 'duo', name: 'Duo', accounts: '2 Premium accounts', price: 1500),
-  PremiumOption(id: 'family', name: 'Family', accounts: 'Up to 6 Premium accounts', price: 2500),
-];
+/// Prices and fees. The admin panel sets them; these are the starting values.
+class Prices {
+  const Prices([this._set = const {}]);
+  Prices.fromSettings(Map<String, num> settings) : this(settings);
+  final Map<String, num> _set;
+  num _v(String key, num start) => _set[key] ?? start;
 
-PremiumOption premiumOption(String id) => premiumOptions.firstWhere(
-      (option) => option.id == id || (id == 'premium' && option.id == 'individual'),
-      orElse: () => premiumOptions.first,
-    );
+  num get musicFeePct => _v('music_fee_pct', 12);
+  num get bookingFeePct => _v('booking_fee_pct', 5);
+  int get minWithdrawal => _v('min_withdrawal', 2000).round();
+  int get monthlyWithdrawal => _v('monthly_withdrawal_limit', 1000000).round();
+  double get artistShare => 1 - musicFeePct / 100;
+  int bookingFee(int tickets) => (tickets * bookingFeePct / 100).round();
+
+  /// Fee in FCFA for each distribution plan.
+  Map<String, int> get distribution => {'mambanda': 0, 'all': _v('distribution_all', 10000).round(), 'managed': _v('distribution_managed', 50000).round()};
+
+  List<PremiumOption> get premium => [
+        PremiumOption(id: 'individual', name: 'Individual', accounts: '1 Premium account', price: _v('premium_individual', 1000).round()),
+        PremiumOption(id: 'student', name: 'Student', accounts: '1 discounted Premium account', price: _v('premium_student', 500).round()),
+        PremiumOption(id: 'duo', name: 'Duo', accounts: '2 Premium accounts', price: _v('premium_duo', 1500).round()),
+        PremiumOption(id: 'family', name: 'Family', accounts: 'Up to 6 Premium accounts', price: _v('premium_family', 2500).round()),
+      ];
+  PremiumOption option(String id) => premium.firstWhere((o) => o.id == id, orElse: () => premium.first);
+}
+
+/// A percentage without a needless ".0".
+String pct(num v) => v == v.roundToDouble() ? '${v.round()}%' : '$v%';
+
+/// One item at the top of Home, opening a release or a show.
+class HomeSlot {
+  const HomeSlot({required this.title, this.subtitle = '', this.sponsored = false, this.releaseId, this.eventId});
+  final String title, subtitle;
+  final bool sponsored;
+  final String? releaseId, eventId;
+}
 
 extension RTypeX on RType {
   String get label => switch (this) { RType.single => 'Single', RType.ep => 'EP', RType.album => 'Album' };
@@ -32,7 +57,8 @@ class Artist {
   final String id, genre, city, bio;
   String name;
   int followers, listeners;
-  Artist(this.id, this.name, this.genre, this.city, this.followers, this.listeners, this.bio);
+  final String? photo; // web address
+  Artist(this.id, this.name, this.genre, this.city, this.followers, this.listeners, this.bio, {this.photo});
 }
 
 class Track {
@@ -41,7 +67,8 @@ class Track {
   int dur, plays, price;
   String isrc;
   String? path; // real audio file on device (uploaded or local)
-  Track(this.id, this.title, this.dur, this.plays, {this.price = 300, this.isrc = '', this.path});
+  final bool streamed; // played from the music server
+  Track(this.id, this.title, this.dur, this.plays, {this.price = 300, this.isrc = '', this.path, this.streamed = false});
 }
 
 class Split {
@@ -88,8 +115,9 @@ class EventItem {
   bool online;
   List<Tier> tiers;
   int advance;
+  final String? cover; // web address
   EventItem(this.id, this.title, this.artistId, this.venue, this.city, this.date, this.tiers,
-      {this.online = false, this.desc = '', this.advance = 0});
+      {this.online = false, this.desc = '', this.advance = 0, this.cover});
   int get sold => tiers.fold(0, (a, t) => a + t.sold);
   int get cap => tiers.fold(0, (a, t) => a + t.cap);
   int get gross => tiers.fold(0, (a, t) => a + t.price * t.sold);
@@ -119,9 +147,10 @@ class CartItem {
 class CartLine {
   final CartItem item;
   final String title, sub, seed;
+  final String? cover;
   final int unit;
   final bool ticket;
-  CartLine(this.item, this.title, this.sub, this.unit, this.seed, {this.ticket = false});
+  CartLine(this.item, this.title, this.sub, this.unit, this.seed, {this.ticket = false, this.cover});
   int get total => unit * item.qty;
 }
 

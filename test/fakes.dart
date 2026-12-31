@@ -28,6 +28,8 @@ class FlakyCatalogue implements CatalogueRepository {
     if (error != null) throw error!;
     return const DemoCatalogueRepository().load();
   }
+  @override
+  Future<Uri> songUrl(String trackId) => const DemoCatalogueRepository().songUrl(trackId);
 }
 
 Future<AppStore> readyStore({CatalogueRepository catalogue = const DemoCatalogueRepository(), SessionRepository? session}) async {

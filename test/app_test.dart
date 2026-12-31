@@ -9,6 +9,7 @@ import 'package:mambanda_music/features/studio/analytics_page.dart';
 import 'package:mambanda_music/state/store.dart';
 
 import 'fakes.dart';
+import 'live_catalogue_test.dart' show serving;
 
 Widget app(MemorySession session, {CatalogueRepository catalogue = const DemoCatalogueRepository()}) => ProviderScope(
       overrides: [
@@ -36,6 +37,24 @@ void phone(WidgetTester t) {
   t.view.physicalSize = const Size(390, 844);
   t.view.devicePixelRatio = 1;
   addTearDown(t.view.reset);
+}
+
+/// Opens every main tab and every Studio page, and fails on any error.
+Future<void> tour(WidgetTester t) async {
+  for (final tab in ['Search', 'Market', 'Library', 'Premium', 'Create', 'Home']) {
+    await t.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text(tab)));
+    await settle(t);
+    expect(t.takeException(), isNull, reason: tab);
+  }
+  await t.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Create')));
+  await settle(t);
+  for (final page in ['Create Reel', 'Releases', 'Distribute', 'Wallet', 'Boost', 'Events', 'Analytics', 'Rights']) {
+    final tab = find.text(page).first;
+    await t.ensureVisible(tab);
+    await t.tap(tab);
+    await settle(t);
+    expect(t.takeException(), isNull, reason: page);
+  }
 }
 
 void main() {
@@ -73,22 +92,21 @@ void main() {
     phone(t);
     await t.pumpWidget(app(MemorySession(artist())));
     await settle(t);
-    for (final tab in ['Search', 'Market', 'Library', 'Premium', 'Create', 'Home']) {
-      await t.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text(tab)));
-      await settle(t);
-      expect(t.takeException(), isNull, reason: tab);
-    }
-    await t.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Create')));
-    await settle(t);
-    for (final page in ['Create Reel', 'Releases', 'Distribute', 'Wallet', 'Boost', 'Events', 'Analytics', 'Rights']) {
-      final tab = find.text(page).first;
-      await t.ensureVisible(tab);
-      await t.tap(tab);
-      await settle(t);
-      expect(t.takeException(), isNull, reason: page);
-    }
+    await tour(t);
     await finish(t);
   });
+
+  for (final withMusic in [false, true]) {
+    testWidgets('live app ${withMusic ? 'with music' : 'before the first release'} opens every page', (t) async {
+      phone(t);
+      await t.pumpWidget(app(MemorySession(artist()), catalogue: serving(withMusic: withMusic)));
+      await settle(t);
+      expect(find.text('Music is on its way'), withMusic ? findsNothing : findsOneWidget);
+      if (withMusic) expect(find.text('Sponsored · Awa Ngo'), findsOneWidget);
+      await tour(t);
+      await finish(t);
+    });
+  }
 
   testWidgets('analytics shows real totals and fits a small phone', (t) async {
     t.view.physicalSize = const Size(320, 2400);

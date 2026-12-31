@@ -37,9 +37,9 @@ mixin WalletArea on SettingsArea {
 
   int withdrawFee(int amt, PayoutMethod m) => m.type == 'Bank' ? 250 : max(50, (amt * .015).round());
   String? withdraw(int amt, PayoutMethod m) {
-    if (amt < 2000) return 'The minimum withdrawal is ${money(2000)}.';
+    if (amt < prices.minWithdrawal) return 'The minimum withdrawal is ${money(prices.minWithdrawal)}.';
     if (amt > avail) return 'You only have ${money(avail)} available. Money still clearing cannot be withdrawn yet.';
-    if (amt > 1000000) return 'The monthly limit is ${money(1000000)}.';
+    if (amt > prices.monthlyWithdrawal) return 'The monthly limit is ${money(prices.monthlyWithdrawal)}.';
     ledgerAdd('Payout to ${m.type} ${m.num.substring(max(0, m.num.length - 4))} (fee ${money(withdrawFee(amt, m))})', -amt, 'payout');
     return null;
   }

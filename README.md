@@ -2,7 +2,8 @@
 
 Stream, buy and release music from Cameroon, book shows, and get paid in FCFA.
 
-The app is still a demo: no server, real payments or real accounts yet.
+Music, shows, featured items and prices come from the live catalogue, managed in the
+admin panel. Sign-in, buying, tickets and artist earnings are still simulated.
 
 ## Run it
 
@@ -12,6 +13,8 @@ Use Flutter 3.50 (the version in `.github/workflows/checks.yml`).
 flutter pub get
 flutter run
 ```
+
+To show the app with invented music and no server, add `--dart-define=MUSIC_DEMO=true`.
 
 Before pushing, run `flutter analyze` and `flutter test`. Every pull request runs
 both, and builds Android, iPhone and web.

@@ -6,13 +6,10 @@ import 'catalogue_area.dart';
 import 'settings_area.dart';
 import 'wallet_area.dart';
 
-/// Yearly fee in FCFA for each distribution plan.
-const kDistFees = {'mambanda': 0, 'all': 10000, 'managed': 50000};
-
 /// Publishing releases and sending them to stores.
 mixin DistributionArea on SettingsArea, CatalogueArea, WalletArea {
   Release publish(Release r, {required bool wasDraft}) {
-    final fee = kDistFees[r.plan] ?? 0;
+    final fee = prices.distribution[r.plan] ?? 0;
     if (fee > 0) ledgerAdd('Distribution fee, ${r.plan == 'managed' ? 'Managed launch' : 'All stores'}, ${r.title}', -fee, 'fee');
     final future = r.date.difference(DateTime.now()).inHours > 24;
     r.status = r.plan == 'mambanda' ? (future ? 'Scheduled' : 'Live') : 'In review';
@@ -30,7 +27,7 @@ mixin DistributionArea on SettingsArea, CatalogueArea, WalletArea {
   }
   void deleteRelease(Release r) { releases.remove(r); notifyListeners(); }
   String? upgradeDistribution(Release r, String plan) {
-    final fee = kDistFees[plan]!;
+    final fee = prices.distribution[plan]!;
     if (fee > avail) return 'Your wallet has ${money(avail)}. You need ${money(fee)}.';
     ledgerAdd('Distribution fee, ${plan == 'managed' ? 'Managed launch' : 'All stores'}, ${r.title}', -fee, 'fee');
     r.plan = plan;

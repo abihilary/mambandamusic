@@ -31,9 +31,9 @@ class PremiumPage extends ConsumerWidget {
             const _PremiumHero(),
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 24, 20, 10),
-              child: Text('Example plans · demo pricing', style: display(18)),
+              child: Text('Plans', style: display(18)),
             ),
-            for (final option in premiumOptions)
+            for (final option in store.prices.premium)
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
                 child: _PlanCard(
@@ -151,8 +151,6 @@ class _PlanCard extends StatelessWidget {
               child: Text(active ? 'Current plan' : premiumActive ? 'Premium is active' : 'Choose ${option.name}'),
             ),
           ),
-          const SizedBox(height: 8),
-          const Center(child: Text('Sample monthly price for this proposal demo', style: TextStyle(color: C.mute, fontSize: 12))),
         ]),
       );
 }

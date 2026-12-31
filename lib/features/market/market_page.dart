@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/theme.dart';
+import '../../data/models.dart';
 import '../../data/seed.dart';
 import '../../state/store.dart';
 import '../../widgets/common.dart';
@@ -36,7 +37,7 @@ class _MarketPageState extends ConsumerState<MarketPage> {
             padding: const EdgeInsets.fromLTRB(20, 8, 4, 0),
             child: Row(children: [Expanded(child: Text('Mambanda Market', style: display(22))), const CartFab()]),
           ),
-          const Padding(padding: EdgeInsets.fromLTRB(20, 0, 20, 12), child: Text('Buy songs and albums. Book tickets. Artists keep 88% of every sale.', style: TextStyle(color: C.mute))),
+          Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 12), child: Text('Buy songs and albums. Book tickets. Artists keep ${pct(100 - s.prices.musicFeePct)} of every sale.', style: const TextStyle(color: C.mute))),
           Chips(items: const ['Music', 'Tickets'], value: seg, onChanged: (v) => setState(() => seg = v)),
           const SizedBox(height: 8),
           if (seg == 'Music') ...[

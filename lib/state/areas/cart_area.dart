@@ -46,34 +46,41 @@ mixin CartArea on SettingsArea, LibraryArea, WalletArea {
   void addTip(String artistId, int amt) { cart.add(CartItem('tip', artistId, amt: amt)); notifyListeners(); }
   void addPlan([String optionId = 'individual']) {
     if (prem) return;
-    final option = premiumOption(optionId);
+    final option = prices.option(optionId);
     cart.removeWhere((item) => item.kind == 'plan');
     cart.add(CartItem('plan', option.id));
     notifyListeners();
   }
+  /// Drops anything that is no longer on sale.
+  void pruneCart() => cart.removeWhere((c) => switch (c.kind) {
+        'track' => trackById(c.ref) == null,
+        'release' => rel(c.ref) == null,
+        'ticket' => !(ev(c.ref)?.tiers.any((t) => t.id == c.tier) ?? false),
+        _ => false,
+      });
   void removeCart(CartItem c) { cart.remove(c); notifyListeners(); }
 
   List<CartLine> get lines => cart.map((c) {
         switch (c.kind) {
           case 'track':
             final x = trackById(c.ref)!;
-            return CartLine(c, x.$1.title, 'Song by ${artist(x.$2.artistId).name}', x.$1.price, x.$2.id);
+            return CartLine(c, x.$1.title, 'Song by ${artist(x.$2.artistId).name}', x.$1.price, x.$2.id, cover: x.$2.coverPath);
           case 'release':
             final r = rel(c.ref)!;
-            return CartLine(c, r.title, '${r.type.label} by ${artist(r.artistId).name}', r.price, r.id);
+            return CartLine(c, r.title, '${r.type.label} by ${artist(r.artistId).name}', r.price, r.id, cover: r.coverPath);
           case 'ticket':
             final e = ev(c.ref)!;
             final t = e.tiers.firstWhere((t) => t.id == c.tier);
-            return CartLine(c, e.title, '${t.name} ticket, ${fmtDate(e.date)}', t.price, 'ev${e.id}', ticket: true);
+            return CartLine(c, e.title, '${t.name} ticket, ${fmtDate(e.date)}', t.price, 'ev${e.id}', ticket: true, cover: e.cover);
           case 'tip':
             return CartLine(c, 'Tip for ${artist(c.ref).name}', 'Goes straight to the artist', c.amt, 'av${c.ref}');
           default:
-            final option = premiumOption(c.ref);
+            final option = prices.option(c.ref);
             return CartLine(c, 'Mambanda Premium ${option.name}', '${option.accounts}, billed monthly', option.price, 'prem_${option.id}');
         }
       }).toList();
   int get subTotal => lines.fold(0, (a, l) => a + l.total);
-  int get bookingFee => (lines.where((l) => l.ticket).fold(0, (a, l) => a + l.total) * .05).round();
+  int get bookingFee => prices.bookingFee(lines.where((l) => l.ticket).fold(0, (a, l) => a + l.total));
   int get cartTotal => subTotal + bookingFee;
 
   Receipt fulfill() {
@@ -84,11 +91,11 @@ mixin CartArea on SettingsArea, LibraryArea, WalletArea {
         case 'track':
           final x = trackById(c.ref)!;
           ownedT.add(c.ref); x.$2.sales++; mu++;
-          if (x.$2.artistId == kMe) { final n = (x.$1.price * .88).round(); earn['sales'] = earn['sales']! + n; ledgerAdd('Song sale, ${x.$1.title}', n, 'sales', pending: true); }
+          if (x.$2.artistId == kMe) { final n = (x.$1.price * prices.artistShare).round(); earn['sales'] = earn['sales']! + n; ledgerAdd('Song sale, ${x.$1.title}', n, 'sales', pending: true); }
         case 'release':
           final r = rel(c.ref)!;
           ownedR.add(r.id); r.sales++; mu++;
-          if (r.artistId == kMe) { final n = (r.price * .88).round(); earn['sales'] = earn['sales']! + n; ledgerAdd('${r.type.label} sale, ${r.title}', n, 'sales', pending: true); }
+          if (r.artistId == kMe) { final n = (r.price * prices.artistShare).round(); earn['sales'] = earn['sales']! + n; ledgerAdd('${r.type.label} sale, ${r.title}', n, 'sales', pending: true); }
         case 'ticket':
           final e = ev(c.ref)!; final t = e.tiers.firstWhere((t) => t.id == c.tier);
           for (var i = 0; i < c.qty; i++) {
@@ -99,7 +106,7 @@ mixin CartArea on SettingsArea, LibraryArea, WalletArea {
         case 'tip':
           if (c.ref == kMe) { final n = (c.amt * .95).round(); earn['tips'] = earn['tips']! + n; ledgerAdd('Fan tip', n, 'tips', pending: true); }
         default:
-          plan = 'premium'; premiumTier = premiumOption(c.ref).id; pl = true;
+          plan = 'premium'; premiumTier = prices.option(c.ref).id; pl = true;
       }
     }
     cart.clear();

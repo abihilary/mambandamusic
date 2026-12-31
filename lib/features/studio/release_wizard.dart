@@ -178,7 +178,7 @@ class _ReleaseWizardState extends ConsumerState<ReleaseWizard> {
               onPressed: busy ? null : () async {
                 if (!_validate()) return;
                 if (step < 5) { setState(() => step++); return; }
-                final fee = AppStore.distFees[r.plan] ?? 0;
+                final fee = s.prices.distribution[r.plan] ?? 0;
                 if (fee > s.avail) { setState(() => err = 'Your wallet has ${s.money(s.avail)}. You need ${s.money(fee)}. Pick a cheaper plan or top up.'); return; }
                 setState(() => busy = true);
                 final wasDraft = widget.edit != null;

@@ -26,7 +26,7 @@ class EventsPage extends ConsumerWidget {
           margin: const EdgeInsets.only(bottom: 10),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              CoverArt('ev${e.id}', size: 56), const SizedBox(width: 12),
+              CoverArt('ev${e.id}', size: 56, path: e.cover), const SizedBox(width: 12),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(e.title, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)), Text('${fmtDate(e.date)} - ${e.online ? 'Online' : e.city}', style: const TextStyle(color: C.mute, fontSize: 12))])),
             ]),
             const SizedBox(height: 12),
@@ -92,7 +92,7 @@ class _NewEventState extends ConsumerState<_NewEvent> {
           Expanded(flex: 2, child: field('Price', tierPrice[i], type: TextInputType.number)), const SizedBox(width: 8),
           Expanded(flex: 2, child: field('Seats', tierCap[i], type: TextInputType.number)),
         ]),
-        const Text('Leave a row empty to skip it. Fans pay a 5% booking fee on top. You keep 97%.', style: TextStyle(color: C.dim, fontSize: 12)),
+        Text('Leave a row empty to skip it. Fans pay a ${pct(s.prices.bookingFeePct)} booking fee on top. You keep 97%.', style: const TextStyle(color: C.dim, fontSize: 12)),
         if (err != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(err!, style: const TextStyle(color: C.bad, fontWeight: FontWeight.w700))),
         const SizedBox(height: 18),
         FilledButton(

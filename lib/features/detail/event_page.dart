@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/fmt.dart';
 import '../../core/theme.dart';
+import '../../data/models.dart';
 import '../../state/store.dart';
 import '../../widgets/common.dart';
 import '../../widgets/cover.dart';
@@ -38,7 +39,7 @@ class _EventPageState extends ConsumerState<EventPage> {
       extendBody: true,
       appBar: AppBar(actions: const [CartFab()]),
       body: ListView(padding: const EdgeInsets.only(bottom: 112), children: [
-        Padding(padding: const EdgeInsets.symmetric(horizontal: 20), child: AspectRatio(aspectRatio: 16 / 9, child: CoverArt('ev${e.id}', radius: 20))),
+        Padding(padding: const EdgeInsets.symmetric(horizontal: 20), child: AspectRatio(aspectRatio: 16 / 9, child: CoverArt('ev${e.id}', radius: 20, path: e.cover))),
         Padding(
           padding: const EdgeInsets.all(20),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -46,7 +47,7 @@ class _EventPageState extends ConsumerState<EventPage> {
             const SizedBox(height: 4),
             Text(e.title, style: display(24)),
             const SizedBox(height: 8),
-            GestureDetector(onTap: () => context.push('/artist/${a.id}'), child: Text('By ${a.name}', style: const TextStyle(color: C.mute, fontWeight: FontWeight.w800))),
+            GestureDetector(onTap: a.id.isEmpty ? null : () => context.push('/artist/${a.id}'), child: Text('By ${a.name}', style: const TextStyle(color: C.mute, fontWeight: FontWeight.w800))),
             const SizedBox(height: 4),
             Text(e.online ? 'Online show' : '${e.venue}, ${e.city}', style: const TextStyle(color: C.mute)),
             if (e.desc.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 12), child: Text(e.desc, style: const TextStyle(color: C.mute, height: 1.4))),
@@ -71,9 +72,9 @@ class _EventPageState extends ConsumerState<EventPage> {
               ),
             if (picked > 0) ...[
               Row2('Tickets ($picked)', s.money(sub)),
-              Row2('Booking fee (5%)', s.money((sub * .05).round())),
+              Row2('Booking fee (${pct(s.prices.bookingFeePct)})', s.money(s.prices.bookingFee(sub))),
               const SizedBox(height: 8),
-              FilledButton(onPressed: () { s.addTickets(e.id, qty); setState(qty.clear); showCart(context); }, child: Text('Add to cart, ${s.money((sub * 1.05).round())}')),
+              FilledButton(onPressed: () { s.addTickets(e.id, qty); setState(qty.clear); showCart(context); }, child: Text('Add to cart, ${s.money(sub + s.prices.bookingFee(sub))}')),
             ],
           ]),
         ),

@@ -17,7 +17,7 @@ class ProfilePage extends ConsumerWidget {
     final s = ref.watch(storeProvider);
     final u = s.user;
     if (u == null) return const SizedBox.shrink();
-    final premium = premiumOption(s.premiumTier);
+    final premium = s.prices.option(s.premiumTier);
     Widget sw(String k, String title, String sub) => SwitchListTile(
           value: s.set[k] ?? false, onChanged: (_) => s.toggleSet(k), activeThumbColor: C.lime,
           title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)), subtitle: Text(sub, style: const TextStyle(color: C.mute, fontSize: 12)),
@@ -37,7 +37,7 @@ class ProfilePage extends ConsumerWidget {
           child: Row(children: [
             Expanded(child: _plan('Free', '0 FCFA', ['Ad every 3rd song', 'Up to 128 kbps', 'Artists earn 1 FCFA a stream'], !s.prem)),
             const SizedBox(width: 12),
-            Expanded(child: _plan(s.prem ? premium.name : 'Premium', '${s.money(s.prem ? premium.price : premiumOptions.first.price)} / month', ['No ads', 'Up to 320 kbps', 'Artists earn 3 FCFA a stream'], s.prem)),
+            Expanded(child: _plan(s.prem ? premium.name : 'Premium', '${s.money(s.prem ? premium.price : s.prices.premium.first.price)} / month', ['No ads', 'Up to 320 kbps', 'Artists earn 3 FCFA a stream'], s.prem)),
           ]),
         ),
         if (!s.prem) Padding(padding: const EdgeInsets.fromLTRB(20, 12, 20, 0), child: FilledButton(onPressed: () => context.go('/premium'), child: const Text('Explore Premium plans'))),

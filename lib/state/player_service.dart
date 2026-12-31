@@ -37,7 +37,11 @@ class PlayerService extends ChangeNotifier {
   QItem? get cur => index >= 0 && index < queue.length ? queue[index] : null;
   bool get active => cur != null;
   Stream<Duration> get position => _p.positionStream;
-  Duration get duration => Duration(seconds: cur == null ? 0 : min(cur!.t.dur, demoCap));
+  Duration get duration => Duration(seconds: cur == null ? 0 : _generated(cur!.t) ? min(cur!.t.dur, demoCap) : cur!.t.dur);
+  static bool _generated(Track t) => t.path == null && !t.streamed;
+
+  /// Why the current song isn't playing, in words for the listener.
+  String? problem;
 
   Future<void> _init() async {
     try {
@@ -74,7 +78,8 @@ class PlayerService extends ChangeNotifier {
     _counted = false;
     store.addRecent(c.r);
     _plays++;
-    if (!store.prem && _plays % 3 == 0 && !c.r.local) {
+    // The live app has no advertisers yet, so only the demo plays ads.
+    if (store.demo && !store.prem && _plays % 3 == 0 && !c.r.local) {
       await _playAd();
       return;
     }
@@ -99,22 +104,29 @@ class PlayerService extends ChangeNotifier {
   Future<void> _start() async {
     final c = cur;
     if (c == null) return;
-    loading = true; notifyListeners();
+    loading = true; problem = null; notifyListeners();
     try {
+      if (c.t.streamed) await _p.stop();
       final AudioSource src = c.t.path != null
           ? AudioSource.file(c.t.path!)
+          : c.t.streamed
+          ? AudioSource.uri(await store.songUrl(c.t))
           : DemoSource(c.t.id.hashCode & 0xffff, min(c.t.dur, demoCap));
+      if (!identical(cur?.t, c.t)) return; // another song was chosen meanwhile
       await _p.setAudioSource(src);
       _p.play(); // do not await: completes when playback ends
     } catch (e) {
       debugPrint('audio error $e');
+      if (!identical(cur?.t, c.t)) return;
+      problem = 'This song could not be loaded. Tap play to try again.';
     }
     loading = false; adMode = false;
     notifyListeners();
   }
 
   Future<void> toggle() async {
-    if (adMode) return;
+    if (adMode || loading) return;
+    if (problem != null) return _start();
     _p.playing ? await _p.pause() : _p.play();
   }
 
@@ -149,7 +161,7 @@ class PlayerService extends ChangeNotifier {
   Future<void> close() async {
     _ad?.cancel(); adMode = false;
     await _p.stop();
-    queue = []; index = -1; playing = false;
+    queue = []; index = -1; playing = false; loading = false; problem = null;
     notifyListeners();
   }
 

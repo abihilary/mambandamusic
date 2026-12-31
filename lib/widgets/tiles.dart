@@ -57,7 +57,7 @@ class ArtistBubble extends StatelessWidget {
         child: SizedBox(
           width: 96,
           child: Column(children: [
-            CoverArt('av${a.id}', size: 96, round: true),
+            CoverArt('av${a.id}', size: 96, round: true, path: a.photo),
             const SizedBox(height: 8),
             Text(a.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
             Text(a.genre, style: const TextStyle(fontSize: 11, color: C.mute)),
@@ -151,7 +151,7 @@ class EventCard extends ConsumerWidget {
     return Panel(
       pad: 0, onTap: () => context.push('/event/${e.id}'),
       child: Row(children: [
-        SizedBox(width: 96, height: 96, child: ClipRRect(borderRadius: const BorderRadius.horizontal(left: Radius.circular(18)), child: CoverArt('ev${e.id}', radius: 0))),
+        SizedBox(width: 96, height: 96, child: ClipRRect(borderRadius: const BorderRadius.horizontal(left: Radius.circular(18)), child: CoverArt('ev${e.id}', radius: 0, path: e.cover))),
         Expanded(
           child: Padding(
             padding: const EdgeInsets.all(12),

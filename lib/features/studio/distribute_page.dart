@@ -83,7 +83,7 @@ class DistributePage extends ConsumerWidget {
   }
 
   Future<void> _up(BuildContext context, AppStore s, Release r, String plan) async {
-    final fee = AppStore.distFees[plan]!;
+    final fee = s.prices.distribution[plan]!;
     if (!await confirm(context, plan == 'all' ? 'Send to all stores' : 'Managed launch', 'This costs ${s.money(fee)}, taken from your wallet.', ok: 'Pay ${s.money(fee)}')) return;
     final e = s.upgradeDistribution(r, plan);
     if (context.mounted) toast(context, e ?? 'Sent to stores. Watch the status here.', bad: e != null);
