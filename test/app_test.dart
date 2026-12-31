@@ -29,6 +29,7 @@ Future<void> settle(WidgetTester t) async {
 Future<void> finish(WidgetTester t) async {
   await t.pumpWidget(const SizedBox());
   await t.pump(const Duration(minutes: 1));
+  await t.pump();
 }
 
 void phone(WidgetTester t) {
@@ -38,7 +39,13 @@ void phone(WidgetTester t) {
 }
 
 void main() {
-  setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
+  // Fonts are loaded first: one that arrives during a test asks for another
+  // frame after the app has gone, which fails the test.
+  setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    GoogleFonts.config.allowRuntimeFetching = false;
+    await GoogleFonts.pendingFonts([for (final w in [FontWeight.w400, FontWeight.w500, FontWeight.w700, FontWeight.w800]) GoogleFonts.poppins(fontWeight: w)]);
+  });
 
   testWidgets('a new person lands on the welcome screen', (t) async {
     phone(t);
