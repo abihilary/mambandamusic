@@ -21,6 +21,8 @@ dependencies:
   mobile_scanner: ^5.2.3        # door scanner
   intl: ^0.19.0
   http: ^1.2.0                  # the music server
+  crypto: ^3.0.0                # proves the Google answer is ours
+  flutter_web_auth_2: ^5.1.0    # Google sign-in page
   shared_preferences: ^2.3.2    # session persistence
 
 dev_dependencies:

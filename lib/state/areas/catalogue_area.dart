@@ -15,24 +15,44 @@ mixin CatalogueArea on StoreBase {
   /// True while the app shows invented music instead of the live catalogue.
   bool demo = true;
 
+  Set<String> _fetched = {};
+
+  /// The artist profile of the person using the app.
+  String meId = kMe;
+  Artist me = Artist(kMe, 'You', '', '', 0, 0, '');
+
+  /// Forgets what the last person made on this phone.
+  void clearMade() {
+    releases = releases.where((r) => _fetched.contains(r.id)).toList();
+    events = events.where((e) => _fetched.contains(e.id)).toList();
+    reels = reels.where((r) => _fetched.contains(r.id)).toList();
+    local.clear();
+    meId = kMe;
+    me = Artist(kMe, 'You', '', '', 0, 0, '');
+  }
+
   /// Songs added from this phone. They never leave it.
   final List<Track> local = [];
   final Release localRelease = Release(id: 'local', artistId: 'local', title: 'On this device', type: RType.album, genre: 'World', year: 2026, tracks: [], local: true);
 
   /// Replaces what came from the server and keeps what was made on this phone.
   void applyCatalogue(Catalogue c) {
+    final made = mine.where((r) => !_fetched.contains(r.id)).toList(), planned = myEvents.where((e) => !_fetched.contains(e.id)).toList();
+    final filmed = reels.where((r) => r.artistId == meId && !_fetched.contains(r.id)).toList();
     demo = c.demo;
     home = c.home;
     artists = c.artists;
-    releases = [...mine.where((r) => !c.releases.any((x) => x.id == r.id)), ...c.releases];
-    events = [...myEvents.where((e) => !c.events.any((x) => x.id == e.id)), ...c.events];
+    releases = [...made, ...c.releases];
+    events = [...planned, ...c.events];
     moods = c.moods;
-    reels = [...reels.where((r) => r.artistId == kMe && !c.reels.any((x) => x.id == r.id)), ...c.reels];
+    reels = [...filmed, ...c.reels];
+    _fetched = {for (final r in c.releases) r.id, for (final e in c.events) e.id, for (final r in c.reels) r.id};
+    me = artists.where((a) => a.id == meId).firstOrNull ?? me;
   }
 
   void addReel({required String caption, required String videoName, String? videoPath, String trackId = ''}) {
     reels.insert(0, ReelPost(
-      id: 'reel${DateTime.now().microsecondsSinceEpoch}', artistId: kMe,
+      id: 'reel${DateTime.now().microsecondsSinceEpoch}', artistId: meId,
       caption: caption, coverId: 'reel${DateTime.now().microsecondsSinceEpoch}',
       trackId: trackId, videoName: videoName, videoPath: videoPath,
     ));
@@ -49,8 +69,7 @@ mixin CatalogueArea on StoreBase {
     reel.comments.add(ReelComment(author, trimmed));
     notifyListeners();
   }
-  Artist get me => artists.firstWhere((a) => a.id == kMe);
-  Artist artist(String id) => artists.firstWhere((a) => a.id == id, orElse: () => _house);
+  Artist artist(String id) => id == me.id ? me : artists.firstWhere((a) => a.id == id, orElse: () => _house);
 
   /// Stands in for a show with no artist, or an artist no longer listed.
   static final _house = Artist('', 'Mambanda', '', '', 0, 0, '');
@@ -69,6 +88,6 @@ mixin CatalogueArea on StoreBase {
   }
 
   List<Release> get live => releases.where((r) => r.status == 'Live').toList();
-  List<Release> get mine => releases.where((r) => r.artistId == kMe).toList();
-  List<EventItem> get myEvents => events.where((e) => e.artistId == kMe).toList();
+  List<Release> get mine => releases.where((r) => r.artistId == meId).toList();
+  List<EventItem> get myEvents => events.where((e) => e.artistId == meId).toList();
 }

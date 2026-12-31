@@ -31,7 +31,7 @@ class _ReleaseWizardState extends ConsumerState<ReleaseWizard> {
   void initState() {
     super.initState();
     r = widget.edit ??
-        Release(id: 'new${DateTime.now().millisecondsSinceEpoch}', artistId: kMe, title: '', type: RType.single, genre: 'Makossa', year: DateTime.now().year, tracks: [], status: 'Draft',
+        Release(id: 'new${DateTime.now().millisecondsSinceEpoch}', artistId: ref.read(storeProvider).meId, title: '', type: RType.single, genre: 'Makossa', year: DateTime.now().year, tracks: [], status: 'Draft',
             date: DateTime.now(), splits: [Split(ref.read(storeProvider).me.name, 'Artist', 100)]);
     title.text = r.title;
     desc.text = r.desc;

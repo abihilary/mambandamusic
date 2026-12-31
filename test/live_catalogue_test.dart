@@ -6,6 +6,7 @@ import 'package:http/testing.dart';
 import 'package:mambanda_music/data/models.dart';
 import 'package:mambanda_music/data/repositories/catalogue_repository.dart';
 import 'package:mambanda_music/data/repositories/live_catalogue_repository.dart';
+import 'package:mambanda_music/data/server.dart';
 import 'package:mambanda_music/state/store.dart';
 
 import 'fakes.dart';
@@ -31,7 +32,8 @@ Map<String, Object?> answer({bool withMusic = true}) => {
     };
 
 http.Response reply(Object? body, [int code = 200]) => http.Response.bytes(utf8.encode(jsonEncode(body)), code);
-LiveCatalogueRepository serving({bool withMusic = true}) => LiveCatalogueRepository(client: MockClient((_) async => reply(answer(withMusic: withMusic))));
+LiveCatalogueRepository catalogueFrom(Future<http.Response> Function(http.Request) answer) => LiveCatalogueRepository(server: Server(client: MockClient(answer)));
+LiveCatalogueRepository serving({bool withMusic = true}) => LiveCatalogueRepository(server: Server(client: MockClient((_) async => reply(answer(withMusic: withMusic)))));
 
 void main() {
   test('approved music arrives whole, and no demo music with it', () async {
@@ -60,7 +62,7 @@ void main() {
 
   test('a refresh drops what was taken down, also from the cart', () async {
     var up = true, broken = false;
-    final s = await readyStore(catalogue: LiveCatalogueRepository(client: MockClient((_) async => broken ? reply({}, 500) : reply(answer(withMusic: up)))));
+    final s = await readyStore(catalogue: LiveCatalogueRepository(server: Server(client: MockClient((_) async => broken ? reply({}, 500) : reply(answer(withMusic: up))))));
     s.addTrack('t-1');
     broken = true;
     expect(await s.refresh(), isFalse);
@@ -75,20 +77,20 @@ void main() {
   });
 
   test('no connection reads as offline, a server fault as failed', () async {
-    final off = LiveCatalogueRepository(client: MockClient((_) async => throw http.ClientException('no network')));
+    final off = LiveCatalogueRepository(server: Server(client: MockClient((_) async => throw http.ClientException('no network'))));
     await expectLater(off.load(), throwsA(isA<OfflineException>()));
-    final s = await readyStore(catalogue: LiveCatalogueRepository(client: MockClient((_) async => reply({}, 500))));
+    final s = await readyStore(catalogue: LiveCatalogueRepository(server: Server(client: MockClient((_) async => reply({}, 500)))));
     expect(s.loadState, LoadState.failed);
     s.dispose();
   });
 
   test('a song link is signed, and refused once the song is taken down', () async {
     String? path = 'r-1/x y.mp3';
-    final repo = LiveCatalogueRepository(client: MockClient((q) async {
+    final repo = LiveCatalogueRepository(server: Server(client: MockClient((q) async {
       if (q.url.path.endsWith('music_song_path')) return reply(path);
       expect(q.url.toString(), endsWith('/object/sign/music-audio/r-1/x%20y.mp3'));
       return reply({'signedURL': '/object/sign/music-audio/r-1/x%20y.mp3?token=abc'});
-    }));
+    })));
     expect((await repo.songUrl('t-1')).toString(), endsWith('/storage/v1/object/sign/music-audio/r-1/x%20y.mp3?token=abc'));
     path = null;
     await expectLater(repo.songUrl('t-1'), throwsException);

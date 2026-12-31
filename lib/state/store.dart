@@ -2,9 +2,11 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/models.dart';
+import '../data/repositories/account_repository.dart';
 import '../data/repositories/catalogue_repository.dart';
+import '../data/repositories/live_account_repository.dart';
 import '../data/repositories/live_catalogue_repository.dart';
-import '../data/repositories/session_repository.dart';
+import '../data/server.dart';
 import 'areas/boost_area.dart';
 import 'areas/cart_area.dart';
 import 'areas/catalogue_area.dart';
@@ -21,30 +23,30 @@ export 'areas/cart_area.dart' show Receipt;
 /// `flutter run --dart-define=MUSIC_DEMO=true` shows the invented catalogue.
 const _demo = bool.fromEnvironment('MUSIC_DEMO');
 final catalogueRepositoryProvider = Provider<CatalogueRepository>((ref) => _demo ? const DemoCatalogueRepository() : LiveCatalogueRepository());
-final sessionRepositoryProvider = Provider<SessionRepository>((ref) => const LocalSessionRepository());
+final accountRepositoryProvider = Provider<AccountRepository>((ref) => _demo ? DemoAccountRepository() : LiveAccountRepository());
 final storeProvider = ChangeNotifierProvider<AppStore>((ref) => AppStore(
       catalogue: ref.read(catalogueRepositoryProvider),
-      session: ref.read(sessionRepositoryProvider),
+      account: ref.read(accountRepositoryProvider),
     ));
 
 enum LoadState { loading, ready, offline, failed }
 
 /// The app's state. Each area lives in its own file under `areas/`; the ones
-/// that need a server get a repository, starting with catalogue and session.
+/// that need a server get a repository, starting with catalogue and account.
 class AppStore extends StoreBase
     with SettingsArea, CatalogueArea, LibraryArea, WalletArea, CartArea, DistributionArea, BoostArea, EventsArea, RoyaltiesArea {
   AppStore({
     CatalogueRepository catalogue = const DemoCatalogueRepository(),
-    SessionRepository session = const LocalSessionRepository(),
+    required AccountRepository account,
     this.splash = const Duration(milliseconds: 900),
   })  : _catalogue = catalogue,
-        _session = session {
+        _account = account {
     _tick = Timer.periodic(const Duration(seconds: 3), (_) => campaignTick());
     ready = start();
   }
 
   final CatalogueRepository _catalogue;
-  final SessionRepository _session;
+  final AccountRepository _account;
 
   /// Shortest time the splash stays up.
   final Duration splash;
@@ -52,6 +54,13 @@ class AppStore extends StoreBase
 
   AppUser? user;
   bool get loggedIn => user != null;
+
+  /// The signed-in person's artist profile, whatever its state.
+  ArtistProfile? profile;
+  bool wantsArtist = false;
+
+  /// Said once at the bottom of the screen, then cleared.
+  String? notice;
 
   LoadState loadState = LoadState.loading;
   bool get sessionReady => loadState == LoadState.ready;
@@ -71,8 +80,8 @@ class AppStore extends StoreBase
     var result = LoadState.ready;
     try {
       _apply(await _catalogue.load());
-      user = await _readSession();
-      if (user?.role == 'artist') me.name = user!.name;
+      final a = await _restore();
+      if (a != null) _enter(a);
     } on OfflineException {
       result = LoadState.offline;
     } catch (_) {
@@ -97,14 +106,16 @@ class AppStore extends StoreBase
     pruneCart();
   }
 
-  /// Fetches the catalogue again. Returns false, changing nothing, if it can't.
+  /// Fetches the catalogue and the account again. Returns false if it can't.
   Future<bool> refresh() async {
     try {
       final c = await _catalogue.load();
       if (disposed) return true;
       _apply(c);
-      if (user?.role == 'artist') me.name = user!.name;
+      await reloadAccount();
       notifyListeners();
+      return true;
+    } on SignedOutException {
       return true;
     } catch (_) {
       return false;
@@ -125,27 +136,159 @@ class AppStore extends StoreBase
     kyc = 'Not started';
   }
 
-  /// Unreadable session storage means signing in again, not a blocked app.
-  Future<AppUser?> _readSession() async {
+  // ------------------------------------------------------------ the person
+
+  Future<Account?> _restore() async {
     try {
-      return await _session.read();
-    } catch (_) {
+      return await _account.restore();
+    } on SignedOutException catch (e) {
+      notice = e.message;
       return null;
     }
   }
 
-  Future<void> signIn(AppUser u) async {
-    user = u;
-    if (u.role == 'artist') me.name = u.name;
-    await _session.save(u);
+  void _enter(Account a) {
+    user = AppUser(a.name, a.email, a.artist == null ? 'listener' : 'artist');
+    wantsArtist = a.wantsArtist;
+    profile = a.artist;
+    if (a.guest) return;
+    likedT..clear()..addAll(a.tracks);
+    likedR..clear()..addAll(a.releases);
+    following..clear()..addAll(a.artists);
+    playlists..clear()..addAll(a.playlists);
+    final p = a.artist;
+    if (p == null) return;
+    meId = p.id;
+    me = artists.where((x) => x.id == p.id).firstOrNull ?? Artist(p.id, p.name, p.genre, p.city, p.followers, 0, p.bio, photo: p.photo);
+    me..name = p.name..followers = demo ? me.followers : p.followers;
+  }
+
+  /// Opens the app for whoever [who] signs in. What a guest saved on this
+  /// phone joins their account.
+  Future<void> _signIn(Future<Account> Function(AccountRepository) who) async {
+    final a = await who(_account);
+    final songs = likedT.difference(a.tracks), albums = likedR.difference(a.releases), artists = following.difference(a.artists);
+    final lists = [...playlists];
+    person++;
+    _enter(a);
+    if (!a.guest) {
+      for (final (kind, set, extra) in [('track', likedT, songs), ('release', likedR, albums), ('artist', following, artists)]) {
+        final ids = extra.where(LibraryArea.savable).toList();
+        if (ids.isEmpty) continue;
+        set.addAll(ids);
+        sync((r) => r.save(kind, ids, true), () => set.removeAll(ids));
+      }
+      for (final p in lists) {
+        playlists.add(p);
+        sync((r) => r.savePlaylist(p.id, p.name, p.ids.where(LibraryArea.savable).toList()), () => playlists.remove(p));
+      }
+    }
     notifyListeners();
   }
 
-  Future<void> signOut() async {
+  Future<void> continueAsGuest() => _signIn((r) => r.continueAsGuest());
+  Future<void> signIn(String email, String password) => _signIn((r) => r.signIn(email, password));
+  Future<void> signInWithGoogle() => _signIn((r) => r.signInWithGoogle());
+  Future<void> confirmSignUp(String email, String code) => _signIn((r) => r.confirmSignUp(email, code));
+  Future<void> setNewPassword(String password) => _signIn((r) => r.setNewPassword(password));
+
+  /// Back to the welcome screen to sign in, keeping what the guest saved.
+  void leaveGuest() {
     user = null;
-    cart.clear();
-    await _session.clear();
     notifyListeners();
+  }
+
+  /// Leaves nothing of this person on the phone.
+  void _clearPerson() {
+    person++;
+    user = null;
+    profile = null;
+    wantsArtist = false;
+    clearDemoFigures();
+    clearMade();
+    for (final set in [likedR, ownedT, ownedR]) {
+      set.clear();
+    }
+    recent.clear();
+    tickets.clear();
+    playlists.clear();
+    cart.clear();
+    doors.clear();
+    plan = 'free';
+    premiumTier = 'individual';
+    quality = 'auto';
+    set['saver'] = false;
+  }
+
+  Future<void> signOut() async {
+    await _saving; // let the last like arrive
+    _clearPerson();
+    notifyListeners();
+    await _account.signOut();
+  }
+
+  void _signedOut(SignedOutException e) {
+    _clearPerson();
+    notice = e.message;
+    notifyListeners();
+  }
+
+  Future<void> reloadAccount() async {
+    if (user == null || user!.guest) return;
+    await _saving;
+    final who = person;
+    try {
+      final a = await _account.reload();
+      if (who != person || disposed) return;
+      _enter(a);
+      notifyListeners();
+    } on SignedOutException catch (e) {
+      if (who == person && !disposed) _signedOut(e);
+      rethrow;
+    }
+  }
+
+  Future<void> rename(String name) async {
+    await _account.rename(name);
+    await reloadAccount();
+  }
+
+  Future<void> applyAsArtist({required String name, required String genre, required String city, required String bio}) async {
+    await _account.applyAsArtist(name: name, genre: genre, city: city, bio: bio);
+    await reloadAccount();
+  }
+
+  Future<void> deleteMusicData() async {
+    await _saving;
+    await _account.deleteMusicData();
+    _clearPerson();
+    notifyListeners();
+  }
+
+  Future<void> requestAccountDeletion() => _account.requestAccountDeletion();
+
+  Future<void> _saving = Future.value();
+
+  /// Completes when every change made so far is saved or taken back.
+  Future<void> get settled => _saving;
+
+  @override
+  void sync(Future<void> Function(AccountRepository account) save, void Function() undo) {
+    if (user == null || user!.guest) return;
+    final who = person;
+    _saving = _saving.then((_) async {
+      if (who != person || disposed) return;
+      try {
+        await save(_account);
+      } on SignedOutException catch (e) {
+        if (who == person && !disposed) _signedOut(e);
+      } catch (e) {
+        if (who != person || disposed) return;
+        undo();
+        notice = e is ServerException && e.status == 422 ? e.message : 'Could not save that. Check your connection.';
+        notifyListeners();
+      }
+    });
   }
 
   @override

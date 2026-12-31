@@ -23,6 +23,12 @@ class OverviewPage extends ConsumerWidget {
       ('Sell tickets to a show', s.myEvents.isNotEmpty, 'events'),
     ];
     return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 30), children: [
+      if (s.profile?.state == 'pending') ...[
+        Text('We are checking your artist profile', style: display(18)),
+        const SizedBox(height: 6),
+        Text('Listeners will see ${me.name} once it is approved.', style: const TextStyle(color: C.mute)),
+        const SizedBox(height: 18),
+      ],
       GridView(
         shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
         gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, crossAxisSpacing: 12, mainAxisSpacing: 12, mainAxisExtent: 46 + MediaQuery.textScalerOf(context).scale(86)),

@@ -106,7 +106,7 @@ class _NewEventState extends ConsumerState<_NewEvent> {
             if (title.text.trim().length < 3) { setState(() => err = 'Add a show name.'); return; }
             if (!online && venue.text.trim().isEmpty) { setState(() => err = 'Add the venue.'); return; }
             if (tiers.isEmpty) { setState(() => err = 'Add at least one ticket type with a price and seats.'); return; }
-            s.createEvent(EventItem('e${DateTime.now().millisecondsSinceEpoch}', title.text.trim(), kMe, online ? 'Online' : venue.text.trim(), online ? 'Online' : city, date, tiers, online: online, desc: desc.text.trim()));
+            s.createEvent(EventItem('e${DateTime.now().millisecondsSinceEpoch}', title.text.trim(), s.meId, online ? 'Online' : venue.text.trim(), online ? 'Online' : city, date, tiers, online: online, desc: desc.text.trim()));
             Navigator.pop(context);
             toast(context, 'Show is on sale');
           },

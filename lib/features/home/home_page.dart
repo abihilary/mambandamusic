@@ -135,7 +135,7 @@ class _HomePageState extends ConsumerState<HomePage> {
             const SectionHead('New releases'),
             HScroll(height: 210, children: [for (final r in newest.take(8)) ReleaseCard(r)]),
           ],
-          if (s.artists.length > 1) ...[
+          if (s.artists.any((a) => a.id != kMe)) ...[
             const SectionHead('Artists'),
             HScroll(height: 140, children: [for (final a in s.artists.where((a) => a.id != kMe).take(8)) ArtistBubble(a)]),
           ],

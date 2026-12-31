@@ -4,7 +4,10 @@ import '../core/theme.dart';
 void toast(BuildContext c, String msg, {bool bad = false}) {
   final m = ScaffoldMessenger.of(c);
   m.hideCurrentSnackBar();
-  m.showSnackBar(SnackBar(
+  m.showSnackBar(notification(msg, bad: bad));
+}
+
+SnackBar notification(String msg, {bool bad = false}) => SnackBar(
     content: Text(msg,
         style: TextStyle(
             color: bad ? C.bad : C.text, fontWeight: FontWeight.w600)),
@@ -14,8 +17,7 @@ void toast(BuildContext c, String msg, {bool bad = false}) {
         borderRadius: BorderRadius.circular(14),
         side: const BorderSide(color: C.line)),
     margin: const EdgeInsets.fromLTRB(16, 0, 16, 90),
-  ));
-}
+  );
 
 class AnimatedTap extends StatefulWidget {
   const AnimatedTap(

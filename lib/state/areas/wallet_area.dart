@@ -28,7 +28,8 @@ mixin WalletArea on SettingsArea {
     ledger.insert(0, LedgerEntry('l${DateTime.now().microsecondsSinceEpoch}', desc, amt, kind, DateTime.now()));
     if (amt > 0 && pending) {
       this.pending += amt;
-      Timer(const Duration(seconds: 15), () { this.pending = max(0, this.pending - amt); avail += amt; notifyListeners(); }); // 24 h in production
+      final earner = person;
+      Timer(const Duration(seconds: 15), () { if (earner != person) return; this.pending = max(0, this.pending - amt); avail += amt; notifyListeners(); }); // 24 h in production
     } else {
       avail += amt;
     }

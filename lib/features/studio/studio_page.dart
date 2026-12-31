@@ -2,11 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/theme.dart';
-import '../../data/models.dart';
 import '../../state/store.dart';
-import '../../widgets/common.dart';
 import '../../widgets/cover.dart';
 import 'analytics_page.dart';
+import 'artist_form.dart';
 import 'boost_page.dart';
 import 'distribute_page.dart';
 import 'events_page.dart';
@@ -29,14 +28,7 @@ class StudioPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ref.watch(storeProvider);
     final tab = ref.watch(studioTabProvider);
-    if (s.user?.role != 'artist') {
-      return Scaffold(
-        body: SafeArea(
-          child: Empty(Icons.graphic_eq, 'Mambanda Studio', 'Release music to every store, boost your albums, sell tickets and get paid in FCFA.',
-              action: 'Become an artist', onAction: () { final u = s.user!; s.signIn(AppUser(u.name, u.phone, 'artist')); }),
-        ),
-      );
-    }
+    if (!(s.profile?.state == 'approved' || s.profile?.state == 'pending')) return const Scaffold(body: SafeArea(child: StudioDoor()));
     final body = switch (tab) {
       'releases' => const ReleasesPage(),
       'distribute' => const DistributePage(),

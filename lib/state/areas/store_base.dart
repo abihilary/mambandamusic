@@ -1,10 +1,20 @@
 import 'package:flutter/foundation.dart';
 
+import '../../data/repositories/account_repository.dart';
+
 /// Shared by every area of the store. Timers and requests can finish after the
 /// store is gone, so notifying a disposed store is a no-op, not a crash.
 abstract class StoreBase extends ChangeNotifier {
   bool _disposed = false;
   bool get disposed => _disposed;
+
+  /// Changes whenever a different person starts using the app, so nothing
+  /// started for the last one can land on the next.
+  int person = 0;
+
+  /// Saves a change to the signed-in person's account, in order. [undo] runs
+  /// if it could not be saved. Does nothing for a guest.
+  void sync(Future<void> Function(AccountRepository account) save, void Function() undo);
 
   @override
   void notifyListeners() {

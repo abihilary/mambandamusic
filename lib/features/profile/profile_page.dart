@@ -2,13 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/theme.dart';
-import '../../data/models.dart';
 import '../../state/store.dart';
 import '../../widgets/common.dart';
 import '../../widgets/cover.dart';
 import '../../widgets/app_bottom_nav.dart';
 import '../../widgets/sheets.dart';
-import '../../state/player_service.dart';
+import 'account_section.dart';
 
 class ProfilePage extends ConsumerWidget {
   const ProfilePage({super.key});
@@ -29,7 +28,7 @@ class ProfilePage extends ConsumerWidget {
         ListTile(
           leading: CoverArt('av${u.name}', size: 56, round: true),
           title: Text(u.name, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 18)),
-          subtitle: Text('${u.phone.isEmpty ? 'Guest' : '+237 ${u.phone}'} - ${u.role == 'artist' ? 'Artist' : 'Listener'}'),
+          subtitle: Text(u.guest ? 'Nothing is saved until you sign in' : u.email),
         ),
         const SectionHead('Plan'),
         Padding(
@@ -55,8 +54,7 @@ class ProfilePage extends ConsumerWidget {
         const SectionHead('Privacy'),
         sw('priv', 'Private listening', 'Hide what you play from followers'),
         const SectionHead('Account'),
-        if (u.role != 'artist') ListTile(leading: const Icon(Icons.mic, color: C.lime), title: const Text('Become an artist', style: TextStyle(fontWeight: FontWeight.w800)), subtitle: const Text('Open the Studio to distribute, boost and get paid'), onTap: () { s.signIn(AppUser(u.name, u.phone, 'artist')); toast(context, 'Studio unlocked'); }),
-        ListTile(leading: const Icon(Icons.logout, color: C.bad), title: const Text('Sign out', style: TextStyle(color: C.bad, fontWeight: FontWeight.w800)), onTap: () async { await ref.read(playerProvider).close(); await s.signOut(); }),
+        const AccountSection(),
       ]),
       bottomNavigationBar: AppBottomArea(selectedIndex: AppBottomArea.lastSelectedIndex, onDestinationSelected: (i) => context.go(appTabRoutes[i])),
     );
@@ -65,7 +63,7 @@ class ProfilePage extends ConsumerWidget {
   Widget _plan(String n, String p, List<String> f, bool on) => Panel(
         color: on ? C.lime.withAlpha(22) : C.s1, border: on ? C.lime : C.line,
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [Text(n, style: display(15)), const Spacer(), if (on) const Pill('Current', color: C.lime)]),
+          Row(children: [Text(n, style: display(15)), const Spacer(), if (on) const Icon(Icons.check_circle, color: C.lime, size: 20, semanticLabel: 'Your plan')]),
           const SizedBox(height: 4),
           Text(p, style: const TextStyle(color: C.lime, fontWeight: FontWeight.w900, fontSize: 12)),
           const SizedBox(height: 8),

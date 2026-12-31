@@ -49,8 +49,9 @@ extension RTypeX on RType {
 }
 
 class AppUser {
-  String name, phone, role; // role: listener | artist
-  AppUser(this.name, this.phone, this.role);
+  String name, email, role; // role: listener | artist
+  AppUser(this.name, this.email, this.role);
+  bool get guest => email.isEmpty;
 }
 
 class Artist {

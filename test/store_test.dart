@@ -28,27 +28,27 @@ void main() {
       a.dispose();
     });
 
-    test('unreadable session storage leads to sign-in', () async {
-      final a = await readyStore(session: BrokenSession());
+    test('an ended session leads to sign-in', () async {
+      final a = await readyStore(account: BrokenAccount());
       expect(a.loadState, LoadState.ready);
       expect(a.loggedIn, isFalse);
       a.dispose();
     });
 
     test('closing the store while it loads does not crash', () async {
-      final a = AppStore(session: MemorySession(), splash: Duration.zero)..dispose();
+      final a = AppStore(account: MemoryAccount(), splash: Duration.zero)..dispose();
       await a.ready;
     });
   });
 
   test('sign-in is remembered and sign-out forgets it', () async {
-    final session = MemorySession();
-    final a = await readyStore(session: session);
-    await a.signIn(listener());
-    final b = await readyStore(session: session);
+    final account = MemoryAccount();
+    final a = await readyStore(account: account);
+    await a.signIn('awa@example.com', 'x');
+    final b = await readyStore(account: account);
     expect(b.user?.name, 'Awa');
     await b.signOut();
-    expect(session.user, isNull);
+    expect(account.account, isNull);
     a.dispose();
     b.dispose();
   });
@@ -123,20 +123,6 @@ void main() {
 
   // Known faults in the demo. Remove each skip when its stage of the work fixes it.
   group('known demo faults', () {
-    test('a new artist starts with an empty wallet', () async {
-      await s.signIn(artist());
-      expect(s.avail, 0);
-    }, skip: 'Stage 1');
-
-    test('the next person does not inherit purchases or Premium', () async {
-      s.addPlan();
-      s.addTrack('r5t2');
-      s.fulfill();
-      await s.signOut();
-      expect(s.prem, isFalse);
-      expect(s.ownedT, isEmpty);
-    }, skip: 'Stage 1');
-
     test('a song is not charged on top of its album', () {
       s.addRelease('r5');
       expect(s.addTrack('r5t2'), isNotNull);

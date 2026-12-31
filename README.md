@@ -3,7 +3,8 @@
 Stream, buy and release music from Cameroon, book shows, and get paid in FCFA.
 
 Music, shows, featured items and prices come from the live catalogue, managed in the
-admin panel. Sign-in, buying, tickets and artist earnings are still simulated.
+admin panel. People sign in with their Mambanda account, and their
+likes, follows, playlists and artist profile are saved to it. Buying, tickets and artist earnings are still simulated.
 
 ## Run it
 
@@ -25,6 +26,7 @@ both, and builds Android, iPhone and web.
 |---|---|
 | `lib/features` | One folder per screen |
 | `lib/state/store.dart` | App start, sign-in and the assembled store |
+| `lib/data/repositories/live_account_repository.dart` | Accounts and libraries on the server |
 | `lib/state/areas` | Cart, wallet, library, events and so on, one file each |
 | `lib/data/repositories` | Where data comes from. The server plugs in here |
 | `test` | Tests. Skipped ones are known faults, marked with the stage that fixes them |

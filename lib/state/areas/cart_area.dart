@@ -2,7 +2,6 @@ import 'dart:math';
 
 import '../../core/fmt.dart';
 import '../../data/models.dart';
-import '../../data/seed.dart';
 import 'library_area.dart';
 import 'settings_area.dart';
 import 'wallet_area.dart';
@@ -91,20 +90,20 @@ mixin CartArea on SettingsArea, LibraryArea, WalletArea {
         case 'track':
           final x = trackById(c.ref)!;
           ownedT.add(c.ref); x.$2.sales++; mu++;
-          if (x.$2.artistId == kMe) { final n = (x.$1.price * prices.artistShare).round(); earn['sales'] = earn['sales']! + n; ledgerAdd('Song sale, ${x.$1.title}', n, 'sales', pending: true); }
+          if (x.$2.artistId == meId) { final n = (x.$1.price * prices.artistShare).round(); earn['sales'] = earn['sales']! + n; ledgerAdd('Song sale, ${x.$1.title}', n, 'sales', pending: true); }
         case 'release':
           final r = rel(c.ref)!;
           ownedR.add(r.id); r.sales++; mu++;
-          if (r.artistId == kMe) { final n = (r.price * prices.artistShare).round(); earn['sales'] = earn['sales']! + n; ledgerAdd('${r.type.label} sale, ${r.title}', n, 'sales', pending: true); }
+          if (r.artistId == meId) { final n = (r.price * prices.artistShare).round(); earn['sales'] = earn['sales']! + n; ledgerAdd('${r.type.label} sale, ${r.title}', n, 'sales', pending: true); }
         case 'ticket':
           final e = ev(c.ref)!; final t = e.tiers.firstWhere((t) => t.id == c.tier);
           for (var i = 0; i < c.qty; i++) {
             tickets.insert(0, TicketItem('MMB-${_code(4)}-${1000 + Random().nextInt(9000)}', e.id, t.id, t.price));
           }
           t.sold = min(t.cap, t.sold + c.qty); tk += c.qty;
-          if (e.artistId == kMe) { final n = (t.price * c.qty * .97).round(); earn['tickets'] = earn['tickets']! + n; ledgerAdd('Ticket sales, ${e.title} (x${c.qty})', n, 'tickets', pending: true); }
+          if (e.artistId == meId) { final n = (t.price * c.qty * .97).round(); earn['tickets'] = earn['tickets']! + n; ledgerAdd('Ticket sales, ${e.title} (x${c.qty})', n, 'tickets', pending: true); }
         case 'tip':
-          if (c.ref == kMe) { final n = (c.amt * .95).round(); earn['tips'] = earn['tips']! + n; ledgerAdd('Fan tip', n, 'tips', pending: true); }
+          if (c.ref == meId) { final n = (c.amt * .95).round(); earn['tips'] = earn['tips']! + n; ledgerAdd('Fan tip', n, 'tips', pending: true); }
         default:
           plan = 'premium'; premiumTier = prices.option(c.ref).id; pl = true;
       }
