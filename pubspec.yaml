@@ -1,0 +1,33 @@
+name: mambanda_music
+description: Mambanda Music - stream, own, get paid, be there. Market, Distribute and Boost for Cameroon.
+publish_to: "none"
+version: 0.1.0+1
+
+environment:
+  sdk: ">=3.5.0 <4.0.0"
+  flutter: ">=3.24.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_riverpod: ^2.6.1      # state management
+  go_router: ^14.6.0            # declarative routing, shell routes
+  just_audio: ^0.9.40           # playback (files, streams, custom sources)
+  audio_session: ^0.1.21        # audio focus / interruptions
+  file_picker: ^8.1.2           # local songs, cover art, audio uploads
+  google_fonts: ^6.2.1          # Poppins typography
+  fl_chart: ^0.69.0             # analytics charts
+  qr_flutter: ^4.1.0            # ticket + smart link QR
+  mobile_scanner: ^5.2.3        # door scanner
+  intl: ^0.19.0
+  shared_preferences: ^2.3.2    # session persistence
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/logo.png
