@@ -132,7 +132,7 @@ class _CampaignBuilderState extends ConsumerState<CampaignBuilder> {
           for (final g in goals.entries) Panel(margin: const EdgeInsets.only(bottom: 8), color: goal == g.key ? C.lime.withAlpha(22) : C.s1, border: goal == g.key ? C.lime : C.line, onTap: () => setState(() => goal = g.key), child: Row(children: [Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(g.key, style: const TextStyle(fontWeight: FontWeight.w900)), Text(g.value, style: const TextStyle(color: C.mute, fontSize: 13))])), if (goal == g.key) const Icon(Icons.check_circle, color: C.lime)])),
           const SizedBox(height: 10),
           if (goal != 'Followers') DropdownButtonFormField<String>(
-            value: target, dropdownColor: C.s2, decoration: InputDecoration(labelText: isEvent ? 'Which show' : 'Which release'),
+            initialValue: target, dropdownColor: C.s2, decoration: InputDecoration(labelText: isEvent ? 'Which show' : 'Which release'),
             items: [for (final o in opts) DropdownMenuItem(value: o.$1, child: Text(o.$2))], onChanged: (v) => setState(() => target = v),
           ),
           if (goal != 'Followers' && opts.isEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(isEvent ? 'Create a show in Events first.' : 'Publish a release first.', style: const TextStyle(color: C.warn))),
@@ -167,8 +167,10 @@ class _CampaignBuilderState extends ConsumerState<CampaignBuilder> {
           ])),
           const SizedBox(height: 14),
           const Text('Pay with', style: TextStyle(fontWeight: FontWeight.w800)),
-          RadioListTile<bool>(value: true, groupValue: fromWallet, onChanged: (v) => setState(() => fromWallet = v!), activeColor: C.lime, title: Text('Wallet, ${s.money(s.avail)} available')),
-          RadioListTile<bool>(value: false, groupValue: fromWallet, onChanged: (v) => setState(() => fromWallet = v!), activeColor: C.lime, title: const Text('MTN MoMo, Orange Money or card')),
+          RadioGroup<bool>(groupValue: fromWallet, onChanged: (v) => setState(() => fromWallet = v!), child: Column(children: [
+          RadioListTile<bool>(value: true, activeColor: C.lime, title: Text('Wallet, ${s.money(s.avail)} available')),
+          const RadioListTile<bool>(value: false, activeColor: C.lime, title: Text('MTN MoMo, Orange Money or card')),
+          ])),
           const Text('Estimates only. Real reach depends on the audience at the time.', style: TextStyle(color: C.dim, fontSize: 12)),
         ],
         if (err != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(err!, style: const TextStyle(color: C.bad, fontWeight: FontWeight.w700))),

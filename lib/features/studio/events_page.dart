@@ -72,10 +72,10 @@ class _NewEventState extends ConsumerState<_NewEvent> {
       appBar: AppBar(title: Text('Create a show', style: display(17))),
       body: ListView(padding: const EdgeInsets.all(20), children: [
         field('Show name', title, hint: 'Album launch night'),
-        SwitchListTile(contentPadding: EdgeInsets.zero, value: online, onChanged: (v) => setState(() => online = v), activeColor: C.lime, title: const Text('Online show')),
+        SwitchListTile(contentPadding: EdgeInsets.zero, value: online, onChanged: (v) => setState(() => online = v), activeThumbColor: C.lime, title: const Text('Online show')),
         if (!online) ...[
           field('Venue', venue, hint: 'Institut Francais'),
-          DropdownButtonFormField<String>(value: city, dropdownColor: C.s2, decoration: const InputDecoration(labelText: 'City'), items: [for (final c in kCities) DropdownMenuItem(value: c, child: Text(c))], onChanged: (v) => setState(() => city = v!)),
+          DropdownButtonFormField<String>(initialValue: city, dropdownColor: C.s2, decoration: const InputDecoration(labelText: 'City'), items: [for (final c in kCities) DropdownMenuItem(value: c, child: Text(c))], onChanged: (v) => setState(() => city = v!)),
           const SizedBox(height: 14),
         ],
         ListTile(contentPadding: EdgeInsets.zero, title: const Text('Date and time', style: TextStyle(fontWeight: FontWeight.w800)), subtitle: Text('${fmtDate(date)} ${fmtTime(date)}'), trailing: const Icon(Icons.calendar_today, size: 18), onTap: () async {
@@ -147,7 +147,7 @@ class _DoorScannerState extends ConsumerState<DoorScanner> {
     return Scaffold(
       appBar: AppBar(title: Text('Door, ${e.title}', style: display(15))),
       body: ListView(padding: const EdgeInsets.all(16), children: [
-        SwitchListTile(contentPadding: EdgeInsets.zero, value: d.offline, activeColor: C.lime, onChanged: (v) => s.setDoorOffline(e, v), title: const Text('Offline mode', style: TextStyle(fontWeight: FontWeight.w800)), subtitle: const Text('Scan with no signal. Entries sync later.')),
+        SwitchListTile(contentPadding: EdgeInsets.zero, value: d.offline, activeThumbColor: C.lime, onChanged: (v) => s.setDoorOffline(e, v), title: const Text('Offline mode', style: TextStyle(fontWeight: FontWeight.w800)), subtitle: const Text('Scan with no signal. Entries sync later.')),
         ClipRRect(borderRadius: BorderRadius.circular(18), child: SizedBox(height: 260, child: MobileScanner(onDetect: (cap) { final v = cap.barcodes.isEmpty ? null : cap.barcodes.first.rawValue; if (v != null) _scan(s, e, v); }, errorBuilder: (_, __, ___) => const Center(child: Text('Camera not available. Type the code below.', style: TextStyle(color: C.mute)))))),
         const SizedBox(height: 12),
         if (last != null) Panel(color: last == 'Valid' ? C.lime.withAlpha(30) : C.bad.withAlpha(30), border: last == 'Valid' ? C.lime : C.bad, child: Row(children: [Icon(last == 'Valid' ? Icons.check_circle : Icons.cancel, color: last == 'Valid' ? C.lime : C.bad), const SizedBox(width: 10), Text(last == 'Valid' ? 'Let them in' : last!, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16))])),

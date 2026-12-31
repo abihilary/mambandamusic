@@ -19,7 +19,7 @@ class ProfilePage extends ConsumerWidget {
     if (u == null) return const SizedBox.shrink();
     final premium = premiumOption(s.premiumTier);
     Widget sw(String k, String title, String sub) => SwitchListTile(
-          value: s.set[k] ?? false, onChanged: (_) => s.toggleSet(k), activeColor: C.lime,
+          value: s.set[k] ?? false, onChanged: (_) => s.toggleSet(k), activeThumbColor: C.lime,
           title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)), subtitle: Text(sub, style: const TextStyle(color: C.mute, fontSize: 12)),
         );
     return Scaffold(

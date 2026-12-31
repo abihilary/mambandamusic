@@ -26,7 +26,6 @@ class PremiumPage extends ConsumerWidget {
                 const Icon(Icons.workspace_premium, color: C.lime, size: 25),
                 const SizedBox(width: 10),
                 Expanded(child: Text('Premium', style: display(20))),
-                Pill(store.prem ? 'ACTIVE' : 'LISTENER PLAN', color: C.lime),
               ]),
             ),
             const _PremiumHero(),
@@ -89,9 +88,9 @@ class _PremiumHero extends StatelessWidget {
             height: 300,
             child: Stack(fit: StackFit.expand, children: [
               const ColoredBox(color: C.s1),
-              Positioned(top: -38, right: -18, child: Transform.rotate(angle: .20, child: CoverArt('r3', size: 178, radius: 18))),
-              Positioned(top: 18, right: 105, child: Transform.rotate(angle: -.14, child: CoverArt('r5', size: 142, radius: 16))),
-              Positioned(top: 98, right: -24, child: Transform.rotate(angle: -.24, child: CoverArt('r1', size: 132, radius: 16))),
+              Positioned(top: -38, right: -18, child: Transform.rotate(angle: .20, child: const CoverArt('r3', size: 178, radius: 18))),
+              Positioned(top: 18, right: 105, child: Transform.rotate(angle: -.14, child: const CoverArt('r5', size: 142, radius: 16))),
+              Positioned(top: 98, right: -24, child: Transform.rotate(angle: -.24, child: const CoverArt('r1', size: 132, radius: 16))),
               const DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
@@ -135,7 +134,6 @@ class _PlanCard extends StatelessWidget {
             const Icon(Icons.workspace_premium, color: C.lime),
             const SizedBox(width: 8),
             Text('Mambanda Premium', style: display(15)),
-            if (active) ...[const Spacer(), const Pill('ACTIVE', color: C.lime)],
           ]),
           const SizedBox(height: 16),
           Text(option.name, style: display(23, color: C.lime)),

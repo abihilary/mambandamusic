@@ -36,7 +36,7 @@ class _FullPlayerState extends ConsumerState<FullPlayer> {
         Row(children: [
           IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.keyboard_arrow_down, size: 30)),
           const Spacer(),
-          const Text('Now playing', style: const TextStyle(color: C.mute, fontWeight: FontWeight.w700)),
+          const Text('Now playing', style: TextStyle(color: C.mute, fontWeight: FontWeight.w700)),
           const Spacer(),
           IconButton(tooltip: 'Close player', onPressed: () { p.close(); Navigator.pop(context); }, icon: const Icon(Icons.close)),
         ]),

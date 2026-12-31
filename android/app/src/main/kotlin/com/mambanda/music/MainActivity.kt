@@ -1,4 +1,4 @@
-package com.example.mambandamusic
+package com.mambanda.music
 
 import io.flutter.embedding.android.FlutterActivity
 

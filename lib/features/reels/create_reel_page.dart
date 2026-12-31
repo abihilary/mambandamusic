@@ -42,8 +42,6 @@ class _CreateReelPageState extends ConsumerState<CreateReelPage> {
     return LayoutBuilder(builder: (context, constraints) {
       final previewWidth = (constraints.maxWidth - 44).clamp(210.0, 280.0).toDouble();
       return ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 32), children: [
-        const Text('MAMBANDA STUDIO  /  SHORT VIDEO', style: TextStyle(color: C.lime, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
-        const SizedBox(height: 7),
         Text('Create a Reel', style: display(22)),
         const SizedBox(height: 5),
         const Text('Share a moment with your music community.', style: TextStyle(color: C.mute, fontSize: 13)),
@@ -51,7 +49,6 @@ class _CreateReelPageState extends ConsumerState<CreateReelPage> {
         Center(child: ClipRRect(borderRadius: BorderRadius.circular(24), child: SizedBox(width: previewWidth, height: previewWidth * 1.34, child: Stack(fit: StackFit.expand, children: [
           FittedBox(fit: BoxFit.cover, child: SizedBox(width: 300, height: 300, child: CoverArt('reel-create-${_clip?.name ?? 'empty'}', size: 300))),
           const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x33000000), Color(0x99000000)]))),
-          Positioned(left: 12, top: 12, child: Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6), decoration: BoxDecoration(color: Colors.black.withAlpha(145), borderRadius: BorderRadius.circular(30)), child: const Text('9:16 PREVIEW', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: .7)))),
           Center(child: Icon(_clip == null ? Icons.add_rounded : Icons.play_circle_fill_rounded, size: _clip == null ? 46 : 62, color: C.text.withAlpha(230))),
           Positioned(left: 18, right: 18, bottom: 18, child: Text(_clip?.name ?? 'Your video preview', maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13))),
         ])))),
@@ -70,7 +67,7 @@ class _CreateReelPageState extends ConsumerState<CreateReelPage> {
         const Text('ADD A SOUND', style: TextStyle(color: C.mute, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1)),
         const SizedBox(height: 8),
         Container(decoration: BoxDecoration(color: C.s2, borderRadius: BorderRadius.circular(17)), child: DropdownButtonFormField<String>(
-          value: _trackId,
+          initialValue: _trackId,
           icon: const Icon(Icons.expand_more_rounded, color: C.mute),
           decoration: const InputDecoration(prefixIcon: Icon(Icons.music_note_rounded, color: C.lime), border: InputBorder.none, enabledBorder: InputBorder.none, focusedBorder: InputBorder.none, filled: false, contentPadding: EdgeInsets.symmetric(vertical: 13)),
           items: [const DropdownMenuItem(value: '', child: Text('Original video sound')), for (final item in tracks) DropdownMenuItem(value: item.track.id, child: Text('${item.track.title} · ${store.artist(item.release.artistId).name}', overflow: TextOverflow.ellipsis))],

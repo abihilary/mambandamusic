@@ -31,3 +31,4 @@ flutter:
   uses-material-design: true
   assets:
     - assets/logo.png
+    - assets/fonts/ # Poppins, so text looks right with no connection

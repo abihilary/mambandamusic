@@ -1,17 +1,33 @@
-# mambandamusic
+# Mambanda Music
 
-A new Flutter project.
+Stream, buy and release music from Cameroon, book shows, and get paid in FCFA.
 
-## Getting Started
+The app is still a demo: no server, real payments or real accounts yet.
 
-This project is a starting point for a Flutter application.
+## Run it
 
-A few resources to get you started if this is your first Flutter project:
+Use Flutter 3.47 (the version in `.github/workflows/checks.yml`).
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+```bash
+flutter pub get
+flutter run
+```
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+Before pushing, run `flutter analyze` and `flutter test`. Every pull request runs
+both, and builds Android, iPhone and web.
+
+## Where things are
+
+| Folder | What it holds |
+|---|---|
+| `lib/features` | One folder per screen |
+| `lib/state/store.dart` | App start, sign-in and the assembled store |
+| `lib/state/areas` | Cart, wallet, library, events and so on, one file each |
+| `lib/data/repositories` | Where data comes from. The server plugs in here |
+| `test` | Tests. Skipped ones are known faults, marked with the stage that fixes them |
+
+## Release signing (Android)
+
+Copy `android/key.properties.example` to `android/key.properties` and fill it in.
+Without it, release builds use the debug key and must not be given to users.
+Never commit the key or its passwords.

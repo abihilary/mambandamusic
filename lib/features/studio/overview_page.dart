@@ -23,8 +23,9 @@ class OverviewPage extends ConsumerWidget {
       ('Sell tickets to a show', s.myEvents.isNotEmpty, 'events'),
     ];
     return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 30), children: [
-      GridView.count(
-        crossAxisCount: 2, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), crossAxisSpacing: 12, mainAxisSpacing: 12, childAspectRatio: 1.55,
+      GridView(
+        shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, crossAxisSpacing: 12, mainAxisSpacing: 12, mainAxisExtent: 46 + MediaQuery.textScalerOf(context).scale(86)),
         children: [
           Kpi('Available to withdraw', s.money(s.avail), sub: '${s.money(s.pending)} clearing', accent: true),
           Kpi('Total earned', s.money(s.totalEarn), sub: 'Streams, sales, tickets, tips'),

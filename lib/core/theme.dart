@@ -103,12 +103,12 @@ ThemeData buildTheme() {
       iconTheme: WidgetStateProperty.resolveWith((s) => IconThemeData(
           color: s.contains(WidgetState.selected) ? C.lime : C.mute)),
     ),
-    chipTheme: ChipThemeData(
+    chipTheme: const ChipThemeData(
       backgroundColor: C.s2,
       selectedColor: C.text,
-      side: const BorderSide(color: C.line),
-      labelStyle: const TextStyle(fontWeight: FontWeight.w700),
-      shape: const StadiumBorder(),
+      side: BorderSide(color: C.line),
+      labelStyle: TextStyle(fontWeight: FontWeight.w700),
+      shape: StadiumBorder(),
     ),
     bottomSheetTheme: const BottomSheetThemeData(
       backgroundColor: C.s1,
@@ -117,12 +117,12 @@ ThemeData buildTheme() {
       shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
     ),
-    snackBarTheme: SnackBarThemeData(
+    snackBarTheme: const SnackBarThemeData(
         backgroundColor: C.text,
         contentTextStyle:
-            const TextStyle(color: Colors.black, fontWeight: FontWeight.w700),
+            TextStyle(color: Colors.black, fontWeight: FontWeight.w700),
         behavior: SnackBarBehavior.floating,
-        shape: const StadiumBorder()),
+        shape: StadiumBorder()),
     sliderTheme: const SliderThemeData(
         trackHeight: 3,
         activeTrackColor: C.lime,

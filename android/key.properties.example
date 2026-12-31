@@ -1,0 +1,6 @@
+# Copy to key.properties (ignored by git). Keep the key and passwords backed up.
+# storeFile is relative to the android/ folder.
+storeFile=mambanda-music-upload.jks
+storePassword=
+keyAlias=upload
+keyPassword=

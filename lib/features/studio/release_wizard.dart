@@ -10,7 +10,6 @@ import '../../state/player_service.dart';
 import '../../state/store.dart';
 import '../../widgets/common.dart';
 import '../../widgets/cover.dart';
-import '../../widgets/sheets.dart';
 
 /// Six steps: details, songs (real file upload with preview), cover, splits, distribution plan, review.
 class ReleaseWizard extends ConsumerStatefulWidget {
@@ -91,7 +90,7 @@ class _ReleaseWizardState extends ConsumerState<ReleaseWizard> {
           Wrap(spacing: 8, children: [for (final t in RType.values) ChoiceChip(label: Text('${t.label}, ${t.basePrice} FCFA'), selected: r.type == t, onSelected: (_) => setState(() { r.type = t; r.price = t.basePrice; }))]),
           const SizedBox(height: 16),
           field('Title', title, hint: 'Midnight In Douala'),
-          DropdownButtonFormField<String>(value: r.genre, dropdownColor: C.s2, decoration: const InputDecoration(labelText: 'Genre'), items: [for (final g in kGenres) DropdownMenuItem(value: g, child: Text(g))], onChanged: (v) => setState(() => r.genre = v!)),
+          DropdownButtonFormField<String>(initialValue: r.genre, dropdownColor: C.s2, decoration: const InputDecoration(labelText: 'Genre'), items: [for (final g in kGenres) DropdownMenuItem(value: g, child: Text(g))], onChanged: (v) => setState(() => r.genre = v!)),
           const SizedBox(height: 14),
           field('About this release (optional)', desc, lines: 3),
           ListTile(contentPadding: EdgeInsets.zero, title: const Text('Release date', style: TextStyle(fontWeight: FontWeight.w800)), subtitle: Text(fmtDate(r.date)), trailing: const Icon(Icons.calendar_today, size: 18), onTap: () async {

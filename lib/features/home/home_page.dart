@@ -38,15 +38,15 @@ class _HomePageState extends ConsumerState<HomePage> {
     final slides = <_HeroSlide>[];
     if (sponsoredRelease != null) {
       slides.add(_HeroSlide(
-        label: 'SPONSORED', title: sponsoredRelease.title,
-        subtitle: '${s.artist(sponsoredRelease.artistId).name} · ${sponsoredRelease.type.label}',
+        title: sponsoredRelease.title,
+        subtitle: 'Sponsored · ${s.artist(sponsoredRelease.artistId).name} · ${sponsoredRelease.type.label}',
         cover: sponsoredRelease.id, onTap: () => context.push('/album/${sponsoredRelease.id}'),
       ));
     }
     if (!s.prem) {
       slides.add(_HeroSlide(
-        label: 'MAMBANDA PREMIUM', title: 'Your music, uninterrupted.',
-        subtitle: 'Ad-free listening and high-quality audio for 1,000 FCFA/month.',
+        title: 'Your music, uninterrupted',
+        subtitle: 'Mambanda Premium: no ads and high-quality audio for 1,000 FCFA a month.',
         cover: albums.isNotEmpty ? albums.first.id : 'premium',
         onTap: () => context.go('/premium'),
       ));
@@ -54,7 +54,7 @@ class _HomePageState extends ConsumerState<HomePage> {
     for (final r in albums.take(3)) {
       if (r.id == sponsoredRelease?.id) continue;
       slides.add(_HeroSlide(
-        label: 'FEATURED RELEASE', title: r.title,
+        title: r.title,
         subtitle: '${s.artist(r.artistId).name} · ${r.genre}', cover: r.id,
         onTap: () => context.push('/album/${r.id}'),
       ));
@@ -127,8 +127,8 @@ class _HomePageState extends ConsumerState<HomePage> {
 }
 
 class _HeroSlide {
-  const _HeroSlide({required this.label, required this.title, required this.subtitle, required this.cover, required this.onTap});
-  final String label, title, subtitle, cover;
+  const _HeroSlide({required this.title, required this.subtitle, required this.cover, required this.onTap});
+  final String title, subtitle, cover;
   final VoidCallback onTap;
 }
 
@@ -187,8 +187,6 @@ class _HeroCarouselState extends State<_HeroCarousel> {
                       Padding(
                         padding: const EdgeInsets.all(18),
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.end, children: [
-                          Pill(slide.label, color: slide.label == 'SPONSORED' ? C.warn : C.lime),
-                          const SizedBox(height: 10),
                           Text(slide.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: display(18)),
                           const SizedBox(height: 4),
                           Text(slide.subtitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: C.mute, fontSize: 12)),

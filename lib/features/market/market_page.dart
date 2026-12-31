@@ -48,11 +48,16 @@ class _MarketPageState extends ConsumerState<MarketPage> {
               const SectionHead('Albums, EPs and singles'),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: GridView.builder(
-                  shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), itemCount: rels.length,
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, crossAxisSpacing: 14, mainAxisSpacing: 16, childAspectRatio: .74),
-                  itemBuilder: (_, i) => LayoutBuilder(builder: (_, c) => ReleaseCard(rels[i], w: c.maxWidth, showPrice: true)),
-                ),
+                child: LayoutBuilder(builder: (context, box) {
+                  final w = (box.maxWidth - 14) / 2;
+                  // Square cover, then three lines of text that grow with the phone's text size.
+                  final text = MediaQuery.textScalerOf(context).scale(66);
+                  return GridView.builder(
+                    shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), itemCount: rels.length,
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, crossAxisSpacing: 14, mainAxisSpacing: 16, mainAxisExtent: w + 12 + text),
+                    itemBuilder: (_, i) => ReleaseCard(rels[i], w: w, showPrice: true),
+                  );
+                }),
               ),
               const SectionHead('Songs'),
               for (var i = 0; i < songs.length && i < 8; i++)

@@ -84,7 +84,7 @@ class WalletPage extends ConsumerWidget {
               const SizedBox(height: 14),
               field('Amount in FCFA', c, hint: '10000', type: TextInputType.number, onChanged: (_) => set(() {})),
               DropdownButtonFormField<PayoutMethod>(
-                value: m, dropdownColor: C.s2, decoration: const InputDecoration(labelText: 'Send to'),
+                initialValue: m, dropdownColor: C.s2, decoration: const InputDecoration(labelText: 'Send to'),
                 items: [for (final x in s.methods) DropdownMenuItem(value: x, child: Text('${x.type} ${x.num}'))],
                 onChanged: (v) => set(() => m = v!),
               ),
