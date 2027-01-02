@@ -45,7 +45,6 @@ class _ReelCard extends ConsumerWidget {
           child: Stack(fit: StackFit.expand, children: [
             FittedBox(fit: BoxFit.cover, child: SizedBox(width: 238, height: 238, child: CoverArt(reel.coverId, size: 238))),
             const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x22000000), Colors.transparent, Color(0xDD000000)], stops: [0, .38, 1]))),
-            Positioned(left: 10, top: 10, child: Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5), decoration: BoxDecoration(color: Colors.black.withAlpha(145), borderRadius: BorderRadius.circular(20)), child: const Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.play_arrow_rounded, size: 15, color: C.text), SizedBox(width: 3), Text('REEL', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900))]))),
             if (reel.videoName.isNotEmpty) const Positioned(right: 10, top: 10, child: Icon(Icons.videocam_rounded, color: C.text, size: 19)),
             const Center(child: Icon(Icons.play_circle_fill_rounded, color: Colors.white70, size: 42)),
             Positioned(left: 10, right: 10, bottom: 10, child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
@@ -116,7 +115,7 @@ class _ReelViewItem extends ConsumerWidget {
         IconButton(onPressed: () => toast(context, 'Share preview is simulated'), icon: const Icon(Icons.share_outlined, color: C.text, size: 27)),
       ])),
       Positioned(left: 18, right: 80, bottom: 26, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [CoverArt('av${artist.id}', size: 38, round: true), const SizedBox(width: 10), Expanded(child: Text(artist.name, style: const TextStyle(color: C.text, fontWeight: FontWeight.w900))), const Pill('DEMO', color: C.warn)]),
+        Row(children: [CoverArt('av${artist.id}', size: 38, round: true), const SizedBox(width: 10), Expanded(child: Text(artist.name, style: const TextStyle(color: C.text, fontWeight: FontWeight.w900)))]),
         const SizedBox(height: 10),
         Text(reel.caption, maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(color: C.text, fontSize: 15, fontWeight: FontWeight.w700)),
         if (reel.videoName.isNotEmpty) ...[
@@ -203,7 +202,7 @@ class _CommentsSheetState extends ConsumerState<_CommentsSheet> {
                       CircleAvatar(radius: 18, backgroundColor: C.lime.withAlpha(24), child: Text(comment.author.isEmpty ? '?' : comment.author[0].toUpperCase(), style: const TextStyle(color: C.lime, fontWeight: FontWeight.w900, fontSize: 13))),
                       const SizedBox(width: 10),
                       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Container(width: double.infinity, padding: const EdgeInsets.fromLTRB(13, 10, 14, 11), decoration: BoxDecoration(color: C.s2, borderRadius: const BorderRadius.only(topRight: Radius.circular(18), bottomLeft: Radius.circular(18), bottomRight: Radius.circular(18))), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Container(width: double.infinity, padding: const EdgeInsets.fromLTRB(13, 10, 14, 11), decoration: const BoxDecoration(color: C.s2, borderRadius: BorderRadius.only(topRight: Radius.circular(18), bottomLeft: Radius.circular(18), bottomRight: Radius.circular(18))), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                           Row(children: [Expanded(child: Text(comment.author, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12))), Text(timestamp, style: const TextStyle(color: C.dim, fontSize: 10))]),
                           const SizedBox(height: 4), Text(comment.text, style: const TextStyle(height: 1.35, fontSize: 13)),
                         ])),

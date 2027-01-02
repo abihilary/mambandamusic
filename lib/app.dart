@@ -16,6 +16,7 @@ import 'features/splash/splash_page.dart';
 import 'features/shell/app_shell.dart';
 import 'features/studio/studio_page.dart';
 import 'state/store.dart';
+import 'widgets/common.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
   final refresh = ValueNotifier(0);
@@ -30,7 +31,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       if (!store.sessionReady) return null;
       if (st.matchedLocation == '/splash') return ok ? '/home' : '/welcome';
       if (!ok && st.matchedLocation != '/welcome') return '/welcome';
-      if (ok && st.matchedLocation == '/welcome') return '/home';
+      // Someone who signed up to make music starts with their artist profile.
+      if (ok && st.matchedLocation == '/welcome') return store.wantsArtist && store.profile == null ? '/studio' : '/home';
       return null;
     },
     routes: [
@@ -55,10 +57,19 @@ final routerProvider = Provider<GoRouter>((ref) {
   );
 });
 
+final messenger = GlobalKey<ScaffoldMessengerState>();
+
 class MambandaApp extends ConsumerWidget {
   const MambandaApp({super.key});
   @override
-  Widget build(BuildContext context, WidgetRef ref) => MaterialApp.router(
-        title: 'Mambanda Music', debugShowCheckedModeBanner: false, theme: buildTheme(), routerConfig: ref.watch(routerProvider),
+  Widget build(BuildContext context, WidgetRef ref) {
+    ref.listen(storeProvider.select((s) => s.notice), (_, notice) {
+      if (notice == null) return;
+      final store = ref.read(storeProvider)..notice = null;
+      messenger.currentState?..hideCurrentSnackBar()..showSnackBar(notification(notice, bad: !store.goodNotice));
+    });
+    return MaterialApp.router(
+        title: 'Mambanda Music', debugShowCheckedModeBanner: false, scaffoldMessengerKey: messenger, theme: buildTheme(), routerConfig: ref.watch(routerProvider),
       );
+  }
 }

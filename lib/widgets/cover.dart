@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import '../core/fmt.dart';
 import '../core/theme.dart';
 
-/// Procedural cover art so every release looks distinct without image assets.
+/// Cover art from the web or this phone, or a drawing made from [seed].
 class CoverArt extends StatelessWidget {
   const CoverArt(this.seed, {super.key, this.size, this.radius = 12, this.path, this.round = false});
   final String seed;
@@ -14,9 +14,12 @@ class CoverArt extends StatelessWidget {
   final bool round;
   @override
   Widget build(BuildContext context) {
-    final child = path != null
-        ? Image.file(File(path!), fit: BoxFit.cover, errorBuilder: (_, __, ___) => CustomPaint(painter: _P(seed)))
-        : CustomPaint(painter: _P(seed));
+    final drawn = CustomPaint(painter: _P(seed));
+    final child = path == null
+        ? drawn
+        : path!.startsWith('http')
+        ? Image.network(path!, fit: BoxFit.cover, cacheWidth: size == null ? null : (size! * MediaQuery.devicePixelRatioOf(context)).round(), errorBuilder: (_, __, ___) => drawn, loadingBuilder: (_, image, progress) => progress == null ? image : drawn)
+        : Image.file(File(path!), fit: BoxFit.cover, errorBuilder: (_, __, ___) => drawn);
     final r = round ? BorderRadius.circular(999) : BorderRadius.circular(radius);
     final w = ClipRRect(borderRadius: r, child: AspectRatio(aspectRatio: 1, child: child));
     return size == null ? w : SizedBox(width: size, height: size, child: w);

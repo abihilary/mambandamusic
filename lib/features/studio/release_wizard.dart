@@ -1,8 +1,8 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart' hide Split;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:just_audio/just_audio.dart';
 import '../../core/fmt.dart';
+import '../../core/pick.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../data/seed.dart';
@@ -10,8 +10,8 @@ import '../../state/player_service.dart';
 import '../../state/store.dart';
 import '../../widgets/common.dart';
 import '../../widgets/cover.dart';
-import '../../widgets/sheets.dart';
 
+/// The demo's release steps; the live app uses ReleaseEditor.
 /// Six steps: details, songs (real file upload with preview), cover, splits, distribution plan, review.
 class ReleaseWizard extends ConsumerStatefulWidget {
   const ReleaseWizard({super.key, this.edit});
@@ -32,21 +32,16 @@ class _ReleaseWizardState extends ConsumerState<ReleaseWizard> {
   void initState() {
     super.initState();
     r = widget.edit ??
-        Release(id: 'new${DateTime.now().millisecondsSinceEpoch}', artistId: kMe, title: '', type: RType.single, genre: 'Makossa', year: DateTime.now().year, tracks: [], status: 'Draft',
+        Release(id: 'new${DateTime.now().millisecondsSinceEpoch}', artistId: ref.read(storeProvider).meId, title: '', type: RType.single, genre: 'Makossa', year: DateTime.now().year, tracks: [], status: 'Draft',
             date: DateTime.now(), splits: [Split(ref.read(storeProvider).me.name, 'Artist', 100)]);
     title.text = r.title;
     desc.text = r.desc;
   }
 
   Future<void> _pickSongs() async {
-    final res = await FilePicker.platform.pickFiles(type: FileType.audio, allowMultiple: true);
-    if (res == null) return;
-    for (final f in res.files) {
-      if (f.path == null) continue;
-      var sec = 0;
-      try { final p = AudioPlayer(); final d = await p.setFilePath(f.path!); sec = d?.inSeconds ?? 0; await p.dispose(); } catch (_) {}
+    for (final f in await pickSongs()) {
       final n = r.tracks.length + 1;
-      r.tracks.add(Track('${r.id}t$n', f.name.replaceAll(RegExp(r'\.[^.]+$'), '').replaceAll(RegExp(r'[_-]+'), ' '), sec, 0, price: r.type == RType.single ? 300 : 300, path: f.path, isrc: 'CM-MMB-26-${10000 + n * 137}'));
+      r.tracks.add(Track('${r.id}t$n', songTitle(f.name), await songLength(f.path!), 0, path: f.path, isrc: 'CM-MMB-26-${10000 + n * 137}'));
     }
     setState(() {});
   }
@@ -91,7 +86,7 @@ class _ReleaseWizardState extends ConsumerState<ReleaseWizard> {
           Wrap(spacing: 8, children: [for (final t in RType.values) ChoiceChip(label: Text('${t.label}, ${t.basePrice} FCFA'), selected: r.type == t, onSelected: (_) => setState(() { r.type = t; r.price = t.basePrice; }))]),
           const SizedBox(height: 16),
           field('Title', title, hint: 'Midnight In Douala'),
-          DropdownButtonFormField<String>(value: r.genre, dropdownColor: C.s2, decoration: const InputDecoration(labelText: 'Genre'), items: [for (final g in kGenres) DropdownMenuItem(value: g, child: Text(g))], onChanged: (v) => setState(() => r.genre = v!)),
+          DropdownButtonFormField<String>(initialValue: r.genre, dropdownColor: C.s2, decoration: const InputDecoration(labelText: 'Genre'), items: [for (final g in kGenres) DropdownMenuItem(value: g, child: Text(g))], onChanged: (v) => setState(() => r.genre = v!)),
           const SizedBox(height: 14),
           field('About this release (optional)', desc, lines: 3),
           ListTile(contentPadding: EdgeInsets.zero, title: const Text('Release date', style: TextStyle(fontWeight: FontWeight.w800)), subtitle: Text(fmtDate(r.date)), trailing: const Icon(Icons.calendar_today, size: 18), onTap: () async {
@@ -179,7 +174,7 @@ class _ReleaseWizardState extends ConsumerState<ReleaseWizard> {
               onPressed: busy ? null : () async {
                 if (!_validate()) return;
                 if (step < 5) { setState(() => step++); return; }
-                final fee = AppStore.distFees[r.plan] ?? 0;
+                final fee = s.prices.distribution[r.plan] ?? 0;
                 if (fee > s.avail) { setState(() => err = 'Your wallet has ${s.money(s.avail)}. You need ${s.money(fee)}. Pick a cheaper plan or top up.'); return; }
                 setState(() => busy = true);
                 final wasDraft = widget.edit != null;

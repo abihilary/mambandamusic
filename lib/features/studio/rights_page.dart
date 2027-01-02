@@ -1,5 +1,6 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import '../../core/pick.dart';
 import '../../core/theme.dart';
 import '../../widgets/common.dart';
 
@@ -41,14 +42,14 @@ class _RightsPageState extends State<RightsPage> {
   String? _emailValid(String? v) => v == null || !v.contains('@') || !v.contains('.') ? 'Enter a valid email address' : null;
 
   Future<void> _pickAudio() async {
-    final result = await FilePicker.platform.pickFiles(type: FileType.audio, allowMultiple: _releaseType != 'Song');
-    if (result == null || result.files.isEmpty) return;
+    final files = await pickSongs(several: _releaseType != 'Song');
+    if (files.isEmpty || !mounted) return;
     setState(() {
       if (_releaseType == 'Song') {
-        _audioFiles..clear()..add(result.files.first);
-        if (_work.text.trim().isEmpty) _work.text = _withoutExtension(result.files.first.name);
+        _audioFiles..clear()..add(files.first);
+        if (_work.text.trim().isEmpty) _work.text = _withoutExtension(files.first.name);
       } else {
-        for (final file in result.files) {
+        for (final file in files) {
           if (!_audioFiles.any((existing) => existing.name == file.name && existing.size == file.size)) _audioFiles.add(file);
         }
         _syncTrackTitles();
@@ -89,7 +90,7 @@ class _RightsPageState extends State<RightsPage> {
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 30),
         children: [
           Panel(color: C.s2, border: C.lime.withAlpha(70), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [const Icon(Icons.verified_user_outlined, color: C.lime, size: 30), const SizedBox(width: 12), Expanded(child: Text('Rights services', style: display(17))), const Pill('DEMO', color: C.warn)]),
+            Row(children: [const Icon(Icons.verified_user_outlined, color: C.lime, size: 30), const SizedBox(width: 12), Expanded(child: Text('Rights services', style: display(17)))]),
             const SizedBox(height: 10),
             const Text('Mambanda helps independent artists prepare an application with the music-rights organization they choose.', style: TextStyle(color: C.mute, height: 1.45)),
           ])),
@@ -152,9 +153,9 @@ class _RightsPageState extends State<RightsPage> {
         Text('Your music and contributors', style: display(18)),
         const SizedBox(height: 6), const Text('Add a work and the people who helped create it.', style: TextStyle(color: C.mute)),
         const SizedBox(height: 14),
-        DropdownButtonFormField<String>(value: _role, decoration: const InputDecoration(labelText: 'Your role on this release'), items: const ['Songwriter', 'Cowriter', 'Composer', 'Lyricist', 'Producer', 'Singer / performer', 'Publisher'].map((x) => DropdownMenuItem(value: x, child: Text(x))).toList(), onChanged: (v) => setState(() => _role = v ?? _role)),
+        DropdownButtonFormField<String>(initialValue: _role, decoration: const InputDecoration(labelText: 'Your role on this release'), items: const ['Songwriter', 'Cowriter', 'Composer', 'Lyricist', 'Producer', 'Singer / performer', 'Publisher'].map((x) => DropdownMenuItem(value: x, child: Text(x))).toList(), onChanged: (v) => setState(() => _role = v ?? _role)),
         const SizedBox(height: 14),
-        DropdownButtonFormField<String>(value: _releaseType, decoration: const InputDecoration(labelText: 'Release type'), items: const ['Song', 'EP', 'Album'].map((x) => DropdownMenuItem(value: x, child: Text(x))).toList(), onChanged: (v) => setState(() { _releaseType = v ?? _releaseType; if (_releaseType != 'Song' && _audioFiles.isNotEmpty) _syncTrackTitles(); })),
+        DropdownButtonFormField<String>(initialValue: _releaseType, decoration: const InputDecoration(labelText: 'Release type'), items: const ['Song', 'EP', 'Album'].map((x) => DropdownMenuItem(value: x, child: Text(x))).toList(), onChanged: (v) => setState(() { _releaseType = v ?? _releaseType; if (_releaseType != 'Song' && _audioFiles.isNotEmpty) _syncTrackTitles(); })),
         const SizedBox(height: 12),
         OutlinedButton.icon(onPressed: _pickAudio, icon: const Icon(Icons.upload_file), label: Text(_audioFiles.isEmpty ? (_releaseType == 'Song' ? 'Upload song audio' : 'Upload album / EP audio files') : 'Add or replace audio files')),
         const SizedBox(height: 4),
@@ -171,7 +172,7 @@ class _RightsPageState extends State<RightsPage> {
           ])),
         const SizedBox(height: 14),
         _field(_releaseType == 'Song' ? 'Song title' : 'Release title', _work, validator: _required, hint: 'Enter the exact title'),
-        DropdownButtonFormField<String>(value: _genre, decoration: const InputDecoration(labelText: 'Primary genre'), items: const ['Afrobeats', 'Afropop', 'Makossa', 'Bikutsi', 'Hip-hop / Rap', 'Gospel', 'R&B / Soul', 'Reggae / Dancehall', 'Jazz', 'Traditional', 'Other'].map((x) => DropdownMenuItem(value: x, child: Text(x))).toList(), onChanged: (v) => setState(() => _genre = v ?? _genre)),
+        DropdownButtonFormField<String>(initialValue: _genre, decoration: const InputDecoration(labelText: 'Primary genre'), items: const ['Afrobeats', 'Afropop', 'Makossa', 'Bikutsi', 'Hip-hop / Rap', 'Gospel', 'R&B / Soul', 'Reggae / Dancehall', 'Jazz', 'Traditional', 'Other'].map((x) => DropdownMenuItem(value: x, child: Text(x))).toList(), onChanged: (v) => setState(() => _genre = v ?? _genre)),
         if (_releaseType != 'Song') ...[
           const SizedBox(height: 18),
           Row(children: [Expanded(child: Text('Track list', style: display(15))), Text('${_trackTitles.length} tracks', style: const TextStyle(color: C.mute, fontSize: 12))]),
@@ -194,7 +195,7 @@ class _RightsPageState extends State<RightsPage> {
       Row(children: [Expanded(child: Text('Contributor ${index + 1}', style: const TextStyle(fontWeight: FontWeight.w900))), IconButton(tooltip: 'Remove contributor', onPressed: () => setState(() => _contributors.removeAt(index).dispose()), icon: const Icon(Icons.close, size: 18, color: C.mute))]),
       _field('Full name', person.name, validator: _required),
       _field('Email address', person.email, validator: _emailValid, keyboard: TextInputType.emailAddress),
-      DropdownButtonFormField<String>(value: person.role, decoration: const InputDecoration(labelText: 'Contribution'), items: const ['Songwriter', 'Producer', 'Cowriter', 'Composer', 'Lyricist', 'Vocalist / performer', 'Publisher', 'Other'].map((x) => DropdownMenuItem(value: x, child: Text(x))).toList(), onChanged: (v) => setState(() => person.role = v ?? person.role)),
+      DropdownButtonFormField<String>(initialValue: person.role, decoration: const InputDecoration(labelText: 'Contribution'), items: const ['Songwriter', 'Producer', 'Cowriter', 'Composer', 'Lyricist', 'Vocalist / performer', 'Publisher', 'Other'].map((x) => DropdownMenuItem(value: x, child: Text(x))).toList(), onChanged: (v) => setState(() => person.role = v ?? person.role)),
       const SizedBox(height: 12),
       _field('Agreed ownership share (%)', person.share, validator: (v) { if (v == null || v.trim().isEmpty) return null; final n = int.tryParse(v.trim()); return n == null || n < 0 || n > 100 ? 'Enter a percentage from 0 to 100' : null; }, keyboard: const TextInputType.numberWithOptions(decimal: false), hint: 'Optional'),
     ]));
@@ -229,7 +230,7 @@ class _RightsPageState extends State<RightsPage> {
 
   Widget _feePanel() => Panel(color: C.s2, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const Text('ILLUSTRATIVE DEMO PRICES', style: TextStyle(color: C.warn, fontWeight: FontWeight.w900, fontSize: 11)),
-        const SizedBox(height: 8), Row2('Mambanda application support', '$_supportFee FCFA'),
+        const SizedBox(height: 8), const Row2('Mambanda application support', '$_supportFee FCFA'),
         Row2('$_society sample fee', '$_societyFee FCFA'), const Divider(height: 20),
         Row2('Demo total', '$_total FCFA', bold: true), const SizedBox(height: 5),
         const Text('These placeholders are not confirmed or published organization fees.', style: TextStyle(color: C.dim, fontSize: 11)),
@@ -254,7 +255,7 @@ class _RightsPageState extends State<RightsPage> {
         const Text('The sample checkout completed and a local application preview was created.', textAlign: TextAlign.center, style: TextStyle(color: C.mute, height: 1.45)),
         const SizedBox(height: 20),
         Panel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row2('Reference', 'MMB-RGT-DEMO'), Row2('Artist', _artist.text.trim()), Row2('Organization', _society), Row2('Release', '$_releaseType · ${_work.text.trim()}'), Row2('Genre', _genre), Row2('Audio files', '${_audioFiles.length} selected'), Row2('Sample amount', '$_total FCFA', bold: true),
+          const Row2('Reference', 'MMB-RGT-DEMO'), Row2('Artist', _artist.text.trim()), Row2('Organization', _society), Row2('Release', '$_releaseType · ${_work.text.trim()}'), Row2('Genre', _genre), Row2('Audio files', '${_audioFiles.length} selected'), Row2('Sample amount', '$_total FCFA', bold: true),
           const Divider(height: 20), const Text('No money was charged. No external account was opened and no application was sent.', style: TextStyle(color: C.warn, fontWeight: FontWeight.w800, height: 1.4)),
         ])),
         const SizedBox(height: 16),

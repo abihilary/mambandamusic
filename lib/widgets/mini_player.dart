@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../core/fmt.dart';
 import '../core/theme.dart';
 import '../data/seed.dart';
 import '../state/player_service.dart';
@@ -54,7 +53,7 @@ class MiniPlayer extends ConsumerWidget {
                         ])
                       : Column(key: ValueKey(c.t.id), crossAxisAlignment: CrossAxisAlignment.start, children: [
                           Text(c.t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w900)),
-                          Text(s.artist(c.r.artistId).name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: C.mute)),
+                          Text(p.problem ?? s.artist(c.r.artistId).name, maxLines: p.problem == null ? 1 : 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: p.problem == null ? C.mute : C.warn)),
                         ]),
                 ),
               ),

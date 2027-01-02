@@ -16,7 +16,11 @@ String mmss(num sec) {
 }
 
 String fmtDate(DateTime d) => DateFormat('EEE d MMM').format(d);
+String fmtDay(DateTime d) => DateFormat('d MMM yyyy').format(d);
 String fmtTime(DateTime d) => DateFormat('HH:mm').format(d);
+/// A code in small groups, so it can be read out.
+String inGroups(String code) => code.replaceAllMapped(RegExp(code.length == 9 ? '.{3}(?=.)' : '.{4}(?=.)'), (m) => '${m[0]}-');
+String many(int n, String one, [String? more]) => '${fmtN(n)} ${n == 1 ? one : more ?? '${one}s'}';
 String ago(DateTime t) {
   final m = DateTime.now().difference(t).inMinutes;
   if (m < 1) return 'just now';
@@ -30,25 +34,8 @@ bool validPhone(String input, String provider) {
   var d = input.replaceAll(RegExp(r'\D'), '');
   if (d.startsWith('237') && d.length == 12) d = d.substring(3);
   if (d.length != 9) return false;
-  if (provider == 'Orange Money') return RegExp(r'^6(9|5[5-9]|8[4-9])').hasMatch(d);
+  if (provider.startsWith('Orange')) return RegExp(r'^6(9|5[5-9]|8[4-9])').hasMatch(d);
   return RegExp(r'^6(7|5[0-4]|8[0-3])').hasMatch(d);
-}
-
-bool luhn(String n) {
-  final d = n.replaceAll(RegExp(r'\D'), '');
-  if (d.length < 13) return false;
-  var s = 0;
-  var alt = false;
-  for (var i = d.length - 1; i >= 0; i--) {
-    var x = int.parse(d[i]);
-    if (alt) {
-      x *= 2;
-      if (x > 9) x -= 9;
-    }
-    s += x;
-    alt = !alt;
-  }
-  return s % 10 == 0;
 }
 
 int hashStr(String s) {

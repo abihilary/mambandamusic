@@ -59,7 +59,7 @@ class DistributePage extends ConsumerWidget {
         Row(children: [
           CoverArt(r.id, size: 48, radius: 8, path: r.coverPath), const SizedBox(width: 12),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(r.title, style: const TextStyle(fontWeight: FontWeight.w900)), Text(r.plan == 'mambanda' ? 'Mambanda only' : '$live of ${kStores.length} stores live', style: const TextStyle(color: C.mute, fontSize: 12))])),
-          StatusPill(r.status),
+          StatusText(r.status),
         ]),
         if (r.plan == 'mambanda') ...[
           const SizedBox(height: 10),
@@ -74,7 +74,7 @@ class DistributePage extends ConsumerWidget {
           const SizedBox(height: 10),
           Meter(live / kStores.length),
           const SizedBox(height: 8),
-          for (final st in kStores) Padding(padding: const EdgeInsets.symmetric(vertical: 3), child: Row(children: [Expanded(child: Text(st)), StatusPill(r.stores[st] ?? 'Submitted')])),
+          for (final st in kStores) Padding(padding: const EdgeInsets.symmetric(vertical: 3), child: Row(children: [Expanded(child: Text(st)), StatusText(r.stores[st] ?? 'Submitted')])),
           const SizedBox(height: 6),
           Text('UPC ${r.upc}  -  ISRC on every song', style: const TextStyle(color: C.dim, fontSize: 12)),
         ],
@@ -83,7 +83,7 @@ class DistributePage extends ConsumerWidget {
   }
 
   Future<void> _up(BuildContext context, AppStore s, Release r, String plan) async {
-    final fee = AppStore.distFees[plan]!;
+    final fee = s.prices.distribution[plan]!;
     if (!await confirm(context, plan == 'all' ? 'Send to all stores' : 'Managed launch', 'This costs ${s.money(fee)}, taken from your wallet.', ok: 'Pay ${s.money(fee)}')) return;
     final e = s.upgradeDistribution(r, plan);
     if (context.mounted) toast(context, e ?? 'Sent to stores. Watch the status here.', bad: e != null);

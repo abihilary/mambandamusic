@@ -1,10 +1,14 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../core/fmt.dart';
 import '../../core/theme.dart';
-import '../../data/models.dart';
+import '../../data/problem.dart';
+import '../../data/repositories/account_repository.dart';
+import '../../data/server.dart';
 import '../../state/store.dart';
 import '../../widgets/common.dart';
+
+enum _Step { start, signIn, signUp, confirm, forgot, resetCode, newPassword }
 
 class WelcomePage extends ConsumerStatefulWidget {
   const WelcomePage({super.key});
@@ -13,121 +17,241 @@ class WelcomePage extends ConsumerStatefulWidget {
 }
 
 class _WelcomePageState extends ConsumerState<WelcomePage> {
-  int step = 0; // 0 intro, 1 details, 2 otp
-  String role = 'listener';
-  bool creatingAccount = false;
-  final name = TextEditingController(), phone = TextEditingController(), otp = TextEditingController();
-  String? err;
+  var _step = _Step.start;
+  bool _artist = false, _busy = false, _hidden = true;
+  final _name = TextEditingController(), _email = TextEditingController(), _password = TextEditingController(), _code = TextEditingController();
+  String? _error, _info;
 
   @override
   void dispose() {
-    name.dispose();
-    phone.dispose();
-    otp.dispose();
+    for (final c in [_name, _email, _password, _code]) {
+      c.dispose();
+    }
     super.dispose();
   }
 
+  void _go(_Step step, {String? info}) => setState(() {
+        _step = step;
+        _error = null;
+        _info = info;
+        _code.clear();
+        if (step == _Step.newPassword || step == _Step.start) _password.clear();
+      });
+
+  Future<void> _run(Future<void> Function(AppStore s) action) async {
+    if (_busy) return;
+    setState(() { _busy = true; _error = null; });
+    try {
+      await action(ref.read(storeProvider));
+    } on SignInCancelled {
+      // They changed their mind.
+    } on EmailNotConfirmed {
+      if (mounted) _go(_Step.confirm, info: 'This email is not confirmed yet. Enter the code we emailed you, or ask for a new one.');
+    } catch (e) {
+      if (mounted) setState(() => _error = problem(e));
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  String get _mail => _email.text.trim();
+  bool _check(bool ok, String message) {
+    if (!ok) setState(() => _error = message);
+    return ok;
+  }
+  bool _mailOk() => _check(RegExp(r'^\S+@\S+\.\S+$').hasMatch(_mail), 'Enter your email address.');
+  bool _passwordOk() => _check(_password.text.length >= 8, 'Use at least 8 characters for the password.');
+  bool _codeOk() => _check(RegExp(r'^\d{6,10}$').hasMatch(_code.text.trim()), 'Enter the code from the email.');
+
+  void _signIn() {
+    if (_mailOk() && _check(_password.text.isNotEmpty, 'Enter your password.')) _run((s) => s.signIn(_mail, _password.text));
+  }
+
+  void _signUp() {
+    if (!_check(_name.text.trim().length >= 2, 'Enter your name.') || !_mailOk() || !_passwordOk()) return;
+    _run((_) async {
+      await ref.read(accountRepositoryProvider).signUp(name: _name.text.trim(), email: _mail, password: _password.text, artist: _artist);
+      if (mounted) _go(_Step.confirm);
+    });
+  }
+
+  void _forgot() {
+    if (!_mailOk()) return;
+    _run((_) async {
+      await ref.read(accountRepositoryProvider).requestPasswordReset(_mail);
+      if (mounted) _go(_Step.resetCode);
+    });
+  }
+
+  void _confirmReset() {
+    if (!_codeOk()) return;
+    _run((_) async {
+      await ref.read(accountRepositoryProvider).confirmPasswordReset(_mail, _code.text.trim());
+      if (mounted) _go(_Step.newPassword);
+    });
+  }
+
   @override
-  Widget build(BuildContext context) {
-    final s = ref.read(storeProvider);
-    return Scaffold(
-      body: SafeArea(
-        child: ListView(padding: const EdgeInsets.all(24), children: [
-          const SizedBox(height: 12),
-          Row(children: [Image.asset('assets/logo.png', width: 44, height: 44), const SizedBox(width: 10), Text('MAMBANDA', style: display(18, color: C.lime))]),
-          const SizedBox(height: 36),
-          if (step == 0) ...[
+  Widget build(BuildContext context) => PopScope(
+        canPop: _step == _Step.start,
+        onPopInvokedWithResult: (popped, _) { if (!popped && !_busy) _go(_Step.start); },
+        child: Scaffold(
+          body: SafeArea(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 480),
+                child: AutofillGroup(
+                  child: ListView(padding: const EdgeInsets.all(24), children: [
+                    const SizedBox(height: 12),
+                    Row(children: [Image.asset('assets/logo.png', width: 44, height: 44), const SizedBox(width: 10), Text('MAMBANDA', style: display(18, color: C.lime))]),
+                    const SizedBox(height: 36),
+                    ..._body(),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+  List<Widget> _body() => switch (_step) {
+        _Step.start => [
             Text('Music from Cameroon.\nPaid fairly.', style: display(32)),
             const SizedBox(height: 14),
-            const Text('Stream free with short ads, buy songs and albums, get tickets, or release your own music to every store and get paid in FCFA.', style: TextStyle(color: C.mute, fontSize: 16, height: 1.5)),
-            const SizedBox(height: 28),
-            _role('listener', Icons.headphones, 'I want to listen', 'Stream, buy music, book shows'),
+            const Text('Listen free, get tickets to shows, or release your own music and get paid in FCFA.', style: TextStyle(color: C.mute, fontSize: 16, height: 1.5)),
+            const SizedBox(height: 32),
+            _button('Sign in', () => _go(_Step.signIn)),
             const SizedBox(height: 10),
-            _role('artist', Icons.mic, 'I make music', 'Distribute, boost and get paid'),
-            const SizedBox(height: 24),
-            const Text('Choose how to continue', style: TextStyle(color: C.mute, fontWeight: FontWeight.w700)),
+            SizedBox(width: double.infinity, child: OutlinedButton(onPressed: _busy ? null : () => _go(_Step.signUp), child: const Text('Create an account'))),
+            if (!kIsWeb) ...[
+              const SizedBox(height: 10),
+              SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: _busy ? null : () => _run((s) => s.signInWithGoogle()), icon: const _GoogleMark(), label: const Text('Continue with Google'))),
+            ],
+            ..._messages(),
+            const SizedBox(height: 14),
+            const Text('One Mambanda account works in both Mambanda Music and Mambanda Market.', textAlign: TextAlign.center, style: TextStyle(color: C.mute, fontSize: 13)),
+            TextButton(onPressed: _busy ? null : () => _run((s) => s.continueAsGuest()), child: const Text('Look around as a guest', style: TextStyle(color: C.mute))),
+            _legal(),
+          ],
+        _Step.signIn => [
+            ..._title('Sign in', 'Use your Mambanda account. The one you use in Mambanda Market works here.'),
+            _input('Email', _email, type: TextInputType.emailAddress, hints: const [AutofillHints.username, AutofillHints.email]),
+            _passwordInput('Password', const [AutofillHints.password], _signIn),
+            ..._messages(),
+            _button('Sign in', _signIn),
+            _link('I forgot my password, or I use Google', () => _go(_Step.forgot)),
+            _link('Create an account', () => _go(_Step.signUp)),
+            _back(),
+          ],
+        _Step.signUp => [
+            ..._title('Create your account', 'It also works in Mambanda Market.'),
+            _choice(false, Icons.headphones, 'I want to listen', 'Find music and shows'),
             const SizedBox(height: 10),
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton.icon(
-                onPressed: _continueWithGoogleDemo,
-                icon: const _GoogleMark(),
-                label: const Text('Continue with Google'),
-              ),
-            ),
-            const SizedBox(height: 8),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                onPressed: () => setState(() { creatingAccount = false; step = 1; err = null; }),
-                icon: const Icon(Icons.storefront_outlined),
-                label: const Text('Continue with Mambanda Market account'),
-              ),
-            ),
-            Center(child: TextButton(
-              onPressed: () => setState(() { creatingAccount = true; step = 1; err = null; }),
-              child: const Text('Create a Mambanda Market account'),
-            )),
-            const Center(child: Text('Google and phone verification are simulated; no external account or SMS service is contacted.', textAlign: TextAlign.center, style: TextStyle(color: C.dim, fontSize: 12))),
-            TextButton(onPressed: () => s.signIn(AppUser('Guest', '', 'listener')), child: const Text('Look around as a guest', style: TextStyle(color: C.mute))),
-          ],
-          if (step == 1) ...[
-            Text(creatingAccount ? 'Create your Market account' : 'Mambanda Market account', style: display(24)),
-            const SizedBox(height: 6),
-            Text(
-              creatingAccount
-                  ? 'Choose a name and use your Cameroon phone number. Verification is simulated.'
-                  : 'Use the name and Cameroon phone number for your Market account. Verification is simulated.',
-              style: const TextStyle(color: C.mute),
-            ),
+            _choice(true, Icons.mic, 'I make music', 'You will set up your artist profile next'),
             const SizedBox(height: 18),
-            field('Name', name, hint: role == 'artist' ? 'Artist or stage name' : 'Your name'),
-            field('Phone number', phone, hint: '6X XXX XX XX', type: TextInputType.phone, prefix: '+237  '),
-            if (err != null) Padding(padding: const EdgeInsets.only(bottom: 12), child: Text(err!, style: const TextStyle(color: C.bad, fontWeight: FontWeight.w700))),
-            FilledButton(
-              onPressed: () {
-                if (name.text.trim().length < 2) { setState(() => err = 'Add your name.'); return; }
-                if (!validPhone(phone.text, 'MTN MoMo') && !validPhone(phone.text, 'Orange Money')) { setState(() => err = 'Enter a valid Cameroon number, like 670 123 456.'); return; }
-                setState(() { err = null; step = 2; });
-              },
-              child: const Text('Continue with demo code'),
-            ),
-            TextButton(onPressed: () => setState(() { step = 0; err = null; }), child: const Text('Back')),
+            _input('Your name', _name, hints: const [AutofillHints.name], capital: TextCapitalization.words),
+            _input('Email', _email, type: TextInputType.emailAddress, hints: const [AutofillHints.newUsername, AutofillHints.email]),
+            _passwordInput('Password, at least 8 characters', const [AutofillHints.newPassword], _signUp),
+            ..._messages(),
+            _button('Create account', _signUp),
+            _link('I already have an account', () => _go(_Step.signIn)),
+            _back(),
+            _legal(),
           ],
-          if (step == 2) ...[
-            Text('Verify your account', style: display(24)),
-            const SizedBox(height: 8),
-            Text('Demo code: 123456. No SMS is sent to +237 ${phone.text}.', style: const TextStyle(color: C.mute)),
-            const SizedBox(height: 18),
-            field('Code', otp, hint: '123456', type: TextInputType.number),
-            if (err != null) Padding(padding: const EdgeInsets.only(bottom: 12), child: Text(err!, style: const TextStyle(color: C.bad, fontWeight: FontWeight.w700))),
-            FilledButton(
-              onPressed: () {
-                if (otp.text != '123456') { setState(() => err = 'That code is not right. Try again.'); return; }
-                s.signIn(AppUser(name.text.trim(), phone.text.trim(), role));
-              },
-              child: const Text('Verify and start'),
-            ),
-            TextButton(onPressed: () => setState(() => step = 1), child: const Text('Change number')),
+        _Step.confirm => [
+            ..._title('Check your email', 'We sent a code to $_mail. If it is not there, look in spam.'),
+            _codeInput(_confirm),
+            ..._messages(),
+            _button('Confirm and start', _confirm),
+            _link('Send a new code', () { if (_mailOk()) _run((_) async { await ref.read(accountRepositoryProvider).resendCode(_mail); if (mounted) setState(() => _info = 'New code sent.'); }); }),
+            _link('I opened the link in the email', () => _go(_Step.signIn, info: 'Your email is confirmed. Sign in to continue.')),
+            _back(),
           ],
+        _Step.forgot => [
+            ..._title('Set a new password', 'We will email you a code. If you signed up with Google, this adds a password to the same account.'),
+            _input('Email', _email, type: TextInputType.emailAddress, hints: const [AutofillHints.email], onDone: _forgot),
+            ..._messages(),
+            _button('Send code', _forgot),
+            _back(),
+          ],
+        _Step.resetCode => [
+            ..._title('Check your email', 'If $_mail has a Mambanda account, a code is on its way. Look in spam too.'),
+            _codeInput(_confirmReset),
+            ..._messages(),
+            _button('Continue', _confirmReset),
+            _link('Send a new code', () => _go(_Step.forgot)),
+            _back(),
+          ],
+        _Step.newPassword => [
+            ..._title('Choose a new password', 'It changes your password in Mambanda Market too.'),
+            _passwordInput('New password, at least 8 characters', const [AutofillHints.newPassword], _setPassword),
+            ..._messages(),
+            _button('Save and sign in', _setPassword),
+            _back(),
+          ],
+      };
+
+  void _confirm() { if (_codeOk()) _run((s) => s.confirmSignUp(_mail, _code.text.trim())); }
+  void _setPassword() { if (_passwordOk()) _run((s) => s.setNewPassword(_password.text)); }
+
+  List<Widget> _title(String t, String sub) => [Text(t, style: display(24)), const SizedBox(height: 8), Text(sub, style: const TextStyle(color: C.mute, height: 1.4)), const SizedBox(height: 20)];
+
+  List<Widget> _messages() => [
+        for (final (text, color) in [(_error, C.bad), (_info, C.lime)])
+          if (text != null) Padding(padding: const EdgeInsets.only(top: 4, bottom: 14), child: Semantics(liveRegion: true, child: Text(text, style: TextStyle(color: color, fontWeight: FontWeight.w700)))),
+      ];
+
+  Widget _button(String label, VoidCallback onTap) => SizedBox(
+        width: double.infinity,
+        child: FilledButton(
+          onPressed: _busy ? null : onTap,
+          child: _busy ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.5, color: C.limeInk)) : Text(label),
+        ),
+      );
+  Widget _link(String label, VoidCallback onTap) => Center(child: TextButton(onPressed: _busy ? null : onTap, child: Text(label)));
+  /// For accounts made with an email address and with Google alike.
+  Widget _legal() {
+    const quiet = TextStyle(color: C.mute, fontSize: 12);
+    Widget page(String name, String path) => TextButton(
+          style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 6), minimumSize: const Size(0, 44)),
+          onPressed: () => openPage(context, '${Server.site}/$path'),
+          child: Text(name, style: quiet.copyWith(decoration: TextDecoration.underline)),
+        );
+    return Wrap(alignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.center, children: [
+      const Text('Creating an account means you accept our', style: quiet), page('terms', 'terms'), const Text('and', style: quiet), page('privacy policy', 'privacy'),
+    ]);
+  }
+
+  Widget _back() => Center(child: TextButton(onPressed: _busy ? null : () => _go(_Step.start), child: const Text('Back', style: TextStyle(color: C.mute))));
+
+  Widget _input(String label, TextEditingController c, {TextInputType? type, List<String>? hints, TextCapitalization capital = TextCapitalization.none, VoidCallback? onDone, bool secret = false}) => Padding(
+        padding: const EdgeInsets.only(bottom: 14),
+        child: TextField(
+          controller: c, keyboardType: type, autofillHints: hints, textCapitalization: capital, enabled: !_busy,
+          obscureText: secret && _hidden, autocorrect: false, enableSuggestions: !secret,
+          textInputAction: onDone == null ? TextInputAction.next : TextInputAction.done, onSubmitted: onDone == null ? null : (_) => onDone(),
+          decoration: InputDecoration(
+            labelText: label,
+            suffixIcon: secret ? IconButton(tooltip: _hidden ? 'Show password' : 'Hide password', onPressed: () => setState(() => _hidden = !_hidden), icon: Icon(_hidden ? Icons.visibility_outlined : Icons.visibility_off_outlined, color: C.mute)) : null,
+          ),
+        ),
+      );
+  Widget _passwordInput(String label, List<String> hints, VoidCallback onDone) => _input(label, _password, hints: hints, onDone: onDone, secret: true);
+  Widget _codeInput(VoidCallback onDone) => _input('Code', _code, type: TextInputType.number, hints: const [AutofillHints.oneTimeCode], onDone: onDone);
+
+  Widget _choice(bool artist, IconData icon, String t, String sub) {
+    final on = _artist == artist;
+    return Semantics(
+      selected: on, button: true,
+      child: Panel(
+        color: on ? C.lime.withAlpha(25) : C.s1, border: on ? C.lime : C.line, onTap: () => setState(() => _artist = artist),
+        child: Row(children: [
+          Icon(icon, color: on ? C.lime : C.mute), const SizedBox(width: 14),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(t, style: const TextStyle(fontWeight: FontWeight.w900)), Text(sub, style: const TextStyle(color: C.mute, fontSize: 13))])),
+          if (on) const Icon(Icons.check_circle, color: C.lime),
         ]),
       ),
     );
   }
-
-  Future<void> _continueWithGoogleDemo() async {
-    final demoName = role == 'artist' ? 'Demo Artist' : 'Demo Listener';
-    await ref.read(storeProvider).signIn(AppUser(demoName, '', role));
-  }
-
-  Widget _role(String id, IconData icon, String t, String sub) => Panel(
-        color: role == id ? C.lime.withAlpha(25) : C.s1, border: role == id ? C.lime : C.line, onTap: () => setState(() => role = id),
-        child: Row(children: [
-          Icon(icon, color: role == id ? C.lime : C.mute), const SizedBox(width: 14),
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(t, style: const TextStyle(fontWeight: FontWeight.w900)), Text(sub, style: const TextStyle(color: C.mute, fontSize: 13))])),
-          if (role == id) const Icon(Icons.check_circle, color: C.lime),
-        ]),
-      );
 }
 
 class _GoogleMark extends StatelessWidget {

@@ -36,7 +36,7 @@ class _FullPlayerState extends ConsumerState<FullPlayer> {
         Row(children: [
           IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.keyboard_arrow_down, size: 30)),
           const Spacer(),
-          const Text('Now playing', style: const TextStyle(color: C.mute, fontWeight: FontWeight.w700)),
+          const Text('Now playing', style: TextStyle(color: C.mute, fontWeight: FontWeight.w700)),
           const Spacer(),
           IconButton(tooltip: 'Close player', onPressed: () { p.close(); Navigator.pop(context); }, icon: const Icon(Icons.close)),
         ]),
@@ -47,7 +47,7 @@ class _FullPlayerState extends ConsumerState<FullPlayer> {
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(c.t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: display(21)),
             const SizedBox(height: 4),
-            Text(s.artist(c.r.artistId).name, style: const TextStyle(color: C.mute, fontWeight: FontWeight.w700)),
+            Text(p.problem ?? s.artist(c.r.artistId).name, style: TextStyle(color: p.problem == null ? C.mute : C.warn, fontWeight: FontWeight.w700)),
           ])),
           if (!c.r.local) IconButton(onPressed: () => s.toggleLikeT(c.t.id), icon: Icon(liked ? Icons.favorite : Icons.favorite_border, color: liked ? C.lime : C.text)),
         ]),
@@ -82,12 +82,12 @@ class _FullPlayerState extends ConsumerState<FullPlayer> {
         ]),
         const SizedBox(height: 6),
         Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-          TextButton.icon(onPressed: () => showQuality(context, ref), icon: const Icon(Icons.graphic_eq, size: 18), label: Text('${s.kbps} kbps')),
+          if (s.demo) TextButton.icon(onPressed: () => showQuality(context, ref), icon: const Icon(Icons.graphic_eq, size: 18), label: const Text('Quality')),
           TextButton.icon(onPressed: () => _sleep(context, p), icon: const Icon(Icons.bedtime_outlined, size: 18), label: Text(p.sleepLeft == null ? 'Sleep timer' : mmss(p.sleepLeft!.inSeconds))),
           TextButton.icon(onPressed: () => _queue(context, p, s), icon: const Icon(Icons.queue_music, size: 18), label: const Text('Queue')),
         ]),
-        if (!s.prem) const Padding(padding: EdgeInsets.only(top: 4), child: Text('Free plan: an ad plays every 3rd song. Premium removes ads.', style: TextStyle(fontSize: 11, color: C.dim), textAlign: TextAlign.center)),
-        const Text('Demo audio plays a generated beat, up to 75 seconds.', style: TextStyle(fontSize: 11, color: C.dim)),
+        if (s.demo && !s.prem) const Padding(padding: EdgeInsets.only(top: 4), child: Text('Free plan: an ad plays every 3rd song. Premium removes ads.', style: TextStyle(fontSize: 11, color: C.dim), textAlign: TextAlign.center)),
+        if (s.demo) const Text('Demo audio plays a generated beat, up to 75 seconds.', style: TextStyle(fontSize: 11, color: C.dim)),
       ]),
     );
   }

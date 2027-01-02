@@ -8,7 +8,6 @@ import '../../data/seed.dart';
 import '../../state/store.dart';
 import '../../widgets/common.dart';
 import '../../widgets/cover.dart';
-import '../../widgets/sheets.dart';
 
 /// Mambanda Boost: promote an album, song or show with a paid campaign.
 class BoostPage extends ConsumerWidget {
@@ -65,7 +64,7 @@ class BoostPage extends ConsumerWidget {
     return Panel(
       margin: const EdgeInsets.only(bottom: 10),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [Expanded(child: Text(c.name, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16))), StatusPill(c.status)]),
+        Row(children: [Expanded(child: Text(c.name, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16))), StatusText(c.status)]),
         Text('${c.goal} - ${c.place.length} placements - ${c.days} days', style: const TextStyle(color: C.mute, fontSize: 12)),
         const SizedBox(height: 10),
         Meter(c.budget == 0 ? 0 : c.spent / c.budget),
@@ -120,7 +119,7 @@ class _CampaignBuilderState extends ConsumerState<CampaignBuilder> {
   Widget build(BuildContext context) {
     final s = ref.watch(storeProvider);
     final isEvent = goal == 'Tickets';
-    final opts = isEvent ? s.myEvents.map((e) => (e.id, e.title)).toList() : s.mine.where((r) => r.status == 'Live').map((r) => (r.id, r.title)).toList();
+    final opts = isEvent ? s.shows.map((e) => (e.id, e.title)).toList() : s.mine.where((r) => r.status == 'Live').map((r) => (r.id, r.title)).toList();
     if (target == null || !opts.any((o) => o.$1 == target)) target = opts.isEmpty ? null : opts.first.$1;
     final est = s.estimate(place.toList(), budget.round(), goal);
     return Scaffold(
@@ -132,7 +131,7 @@ class _CampaignBuilderState extends ConsumerState<CampaignBuilder> {
           for (final g in goals.entries) Panel(margin: const EdgeInsets.only(bottom: 8), color: goal == g.key ? C.lime.withAlpha(22) : C.s1, border: goal == g.key ? C.lime : C.line, onTap: () => setState(() => goal = g.key), child: Row(children: [Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(g.key, style: const TextStyle(fontWeight: FontWeight.w900)), Text(g.value, style: const TextStyle(color: C.mute, fontSize: 13))])), if (goal == g.key) const Icon(Icons.check_circle, color: C.lime)])),
           const SizedBox(height: 10),
           if (goal != 'Followers') DropdownButtonFormField<String>(
-            value: target, dropdownColor: C.s2, decoration: InputDecoration(labelText: isEvent ? 'Which show' : 'Which release'),
+            initialValue: target, dropdownColor: C.s2, decoration: InputDecoration(labelText: isEvent ? 'Which show' : 'Which release'),
             items: [for (final o in opts) DropdownMenuItem(value: o.$1, child: Text(o.$2))], onChanged: (v) => setState(() => target = v),
           ),
           if (goal != 'Followers' && opts.isEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(isEvent ? 'Create a show in Events first.' : 'Publish a release first.', style: const TextStyle(color: C.warn))),
@@ -167,8 +166,10 @@ class _CampaignBuilderState extends ConsumerState<CampaignBuilder> {
           ])),
           const SizedBox(height: 14),
           const Text('Pay with', style: TextStyle(fontWeight: FontWeight.w800)),
-          RadioListTile<bool>(value: true, groupValue: fromWallet, onChanged: (v) => setState(() => fromWallet = v!), activeColor: C.lime, title: Text('Wallet, ${s.money(s.avail)} available')),
-          RadioListTile<bool>(value: false, groupValue: fromWallet, onChanged: (v) => setState(() => fromWallet = v!), activeColor: C.lime, title: const Text('MTN MoMo, Orange Money or card')),
+          RadioGroup<bool>(groupValue: fromWallet, onChanged: (v) => setState(() => fromWallet = v!), child: Column(children: [
+          RadioListTile<bool>(value: true, activeColor: C.lime, title: Text('Wallet, ${s.money(s.avail)} available')),
+          const RadioListTile<bool>(value: false, activeColor: C.lime, title: Text('MTN MoMo, Orange Money or card')),
+          ])),
           const Text('Estimates only. Real reach depends on the audience at the time.', style: TextStyle(color: C.dim, fontSize: 12)),
         ],
         if (err != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(err!, style: const TextStyle(color: C.bad, fontWeight: FontWeight.w700))),
@@ -201,4 +202,63 @@ class _CampaignBuilderState extends ConsumerState<CampaignBuilder> {
   }
 
   String isEventMsg() => goal == 'Tickets' ? 'Create a show in Events first.' : 'Publish a release first.';
+}
+
+// ------------------------------------------------------------ the demo's pretend payment
+Future<bool> showPay(BuildContext context, {required int amount, required String title}) async {
+  final r = await sheet<bool>(context, (_) => _PaySheet(amount, title));
+  return r ?? false;
+}
+
+class _PaySheet extends ConsumerStatefulWidget {
+  const _PaySheet(this.amount, this.title);
+  final int amount;
+  final String title;
+  @override
+  ConsumerState<_PaySheet> createState() => _PaySheetState();
+}
+
+class _PaySheetState extends ConsumerState<_PaySheet> {
+  String method = 'MTN MoMo';
+  bool busy = false;
+  static const methods = ['MTN MoMo', 'Orange Money', 'Card', 'PayPal'];
+
+  Future<void> pay() async {
+    setState(() => busy = true);
+    await Future.delayed(const Duration(milliseconds: 700));
+    if (mounted) Navigator.pop(context, true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = ref.watch(storeProvider);
+    return SafeArea(
+      child: ListView(shrinkWrap: true, padding: const EdgeInsets.all(20), children: [
+        Row(children: [Expanded(child: Text(widget.title, style: display(17))), IconButton(onPressed: () => Navigator.pop(context, false), icon: const Icon(Icons.close))]),
+        Text('Total ${s.money(widget.amount)}', style: const TextStyle(color: C.lime, fontWeight: FontWeight.w900, fontSize: 18)),
+        const SizedBox(height: 14),
+        const Text('Choose a payment method to simulate', style: TextStyle(color: C.mute, fontSize: 13)),
+        const SizedBox(height: 8),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final m in methods)
+            ChoiceChip(label: Text(m), selected: method == m, showCheckmark: false, onSelected: busy ? null : (_) => setState(() => method = m),
+                selectedColor: C.lime, backgroundColor: C.s2, labelStyle: TextStyle(color: method == m ? C.limeInk : C.text, fontWeight: FontWeight.w800), side: BorderSide(color: method == m ? C.lime : C.line), shape: const StadiumBorder()),
+        ]),
+        const SizedBox(height: 16),
+        const Panel(
+          color: C.s2,
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Icon(Icons.science_outlined, color: C.lime),
+            SizedBox(width: 10),
+            Expanded(child: Text('Proposal demo only. No phone, card, or payment details are collected, and no money moves.', style: TextStyle(color: C.mute, height: 1.4))),
+          ]),
+        ),
+        const SizedBox(height: 16),
+        FilledButton(
+          onPressed: busy ? null : pay,
+          child: busy ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2, color: C.limeInk)) : const Text('Simulate payment'),
+        ),
+      ]),
+    );
+  }
 }

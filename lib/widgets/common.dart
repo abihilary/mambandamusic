@@ -1,10 +1,27 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
+import '../core/app_info.dart';
 import '../core/theme.dart';
 
 void toast(BuildContext c, String msg, {bool bad = false}) {
   final m = ScaffoldMessenger.of(c);
   m.hideCurrentSnackBar();
-  m.showSnackBar(SnackBar(
+  m.showSnackBar(notification(msg, bad: bad));
+}
+
+/// Opens a web page or an email in the phone's own app.
+Future<void> openPage(BuildContext context, String address) async {
+  var ok = false;
+  try {
+    ok = await launchUrl(Uri.parse(address), mode: LaunchMode.externalApplication);
+  } catch (_) {
+    // No app on this phone opens it.
+  }
+  final mail = address.startsWith('mailto:');
+  if (!ok && context.mounted) toast(context, mail ? 'Write to us at $supportEmail' : 'Could not open the page.', bad: !mail);
+}
+
+SnackBar notification(String msg, {bool bad = false}) => SnackBar(
     content: Text(msg,
         style: TextStyle(
             color: bad ? C.bad : C.text, fontWeight: FontWeight.w600)),
@@ -14,8 +31,7 @@ void toast(BuildContext c, String msg, {bool bad = false}) {
         borderRadius: BorderRadius.circular(14),
         side: const BorderSide(color: C.line)),
     margin: const EdgeInsets.fromLTRB(16, 0, 16, 90),
-  ));
-}
+  );
 
 class AnimatedTap extends StatefulWidget {
   const AnimatedTap(
@@ -102,27 +118,6 @@ class _PanelState extends State<Panel> {
       );
 }
 
-class Pill extends StatelessWidget {
-  const Pill(this.text, {super.key, this.color = C.mute, this.filled = false});
-  final String text;
-  final Color color;
-  final bool filled;
-  @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-        decoration: BoxDecoration(
-          color: filled ? color : color.withAlpha(30),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: filled ? color : color.withAlpha(90)),
-        ),
-        child: Text(text,
-            style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w800,
-                color: filled ? C.limeInk : color)),
-      );
-}
-
 Color statusColor(String s) => switch (s) {
       'Live' || 'Running' || 'Valid' || 'Verified' => C.lime,
       'In review' || 'Submitted' || 'Scheduled' || 'Paused' => C.warn,
@@ -130,11 +125,11 @@ Color statusColor(String s) => switch (s) {
       _ => C.mute,
     };
 
-class StatusPill extends StatelessWidget {
-  const StatusPill(this.s, {super.key});
+class StatusText extends StatelessWidget {
+  const StatusText(this.s, {super.key});
   final String s;
   @override
-  Widget build(BuildContext context) => Pill(s, color: statusColor(s));
+  Widget build(BuildContext context) => Text(s, style: TextStyle(color: statusColor(s), fontSize: 13, fontWeight: FontWeight.w700));
 }
 
 class Kpi extends StatelessWidget {

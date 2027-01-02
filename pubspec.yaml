@@ -1,7 +1,7 @@
 name: mambanda_music
 description: Mambanda Music - stream, own, get paid, be there. Market, Distribute and Boost for Cameroon.
 publish_to: "none"
-version: 0.1.0+1
+version: 1.0.0+1
 
 environment:
   sdk: ">=3.5.0 <4.0.0"
@@ -13,6 +13,7 @@ dependencies:
   flutter_riverpod: ^2.6.1      # state management
   go_router: ^14.6.0            # declarative routing, shell routes
   just_audio: ^0.9.40           # playback (files, streams, custom sources)
+  audio_service: ^0.18.15       # background play and lock-screen controls
   audio_session: ^0.1.21        # audio focus / interruptions
   file_picker: ^8.1.2           # local songs, cover art, audio uploads
   google_fonts: ^6.2.1          # Poppins typography
@@ -20,7 +21,12 @@ dependencies:
   qr_flutter: ^4.1.0            # ticket + smart link QR
   mobile_scanner: ^5.2.3        # door scanner
   intl: ^0.19.0
+  http: ^1.2.0                  # the music server
+  crypto: ^3.0.0                # proves the Google answer is ours
+  flutter_web_auth_2: ^5.1.0    # Google sign-in page
   shared_preferences: ^2.3.2    # session persistence
+  path_provider: ^2.1.0         # songs and tickets kept for no connection
+  url_launcher: ^6.3.0          # privacy, terms, support, online shows
 
 dev_dependencies:
   flutter_test:
@@ -31,3 +37,4 @@ flutter:
   uses-material-design: true
   assets:
     - assets/logo.png
+    - assets/fonts/ # Poppins, so text looks right with no connection
