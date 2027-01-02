@@ -7,7 +7,7 @@ import 'library_area.dart' show LibraryArea;
 
 /// A song on its way into a draft.
 class SongUpload extends FileUpload {
-  SongUpload({required this.release, required this.track, required super.file}) : super(bucket: 'music-audio', path: track.file!);
+  SongUpload({required this.release, required this.track, required super.file}) : super(bucket: 'music-audio', path: track.file!, patient: true);
   final Release release;
   final Track track;
 
@@ -138,11 +138,12 @@ mixin StudioArea on CatalogueArea {
     while (!disposed) {
       final u = uploads.where((u) => u.error == null).firstOrNull;
       if (u == null) break;
-      var shown = 0.0;
+      var shown = 0.0, waiting = false;
       try {
         await studio!.upload(u, () {
-          if (disposed || u.progress < shown + .01 && u.progress < 1) return;
+          if (disposed || (u.progress - shown).abs() < .01 && u.progress < 1 && u.waiting == waiting) return;
           shown = u.progress;
+          waiting = u.waiting;
           notifyListeners();
         });
         if (u.cancelled) continue;

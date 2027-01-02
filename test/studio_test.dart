@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -23,6 +24,8 @@ class FakeFiles {
   final bytes = BytesBuilder();
   int? size;
   int dropAfter = -1; // bytes of the next piece that arrive before the line drops
+  int offline = 0; // how many of the next requests find no connection
+  int offlineAfterDrop = 0;
   bool loseAnswer = false, forget = false, refuse = false;
   final asked = <String>[];
 
@@ -31,6 +34,7 @@ class FakeFiles {
     final path = q.url.path;
     if (path.endsWith('/token')) return say(200, {}, {'access_token': 'a', 'refresh_token': 'r', 'expires_in': 3600});
     if (path.endsWith('/music_account')) return say(200, {}, {'name': 'A', 'email': 'a@b.c', 'wants_artist': false, 'artist': null, 'saved': [], 'playlists': []});
+    if (offline > 0) { offline--; throw http.ClientException('no connection'); }
     asked.add('${q.method} ${q.headers['Upload-Offset'] ?? ''}'.trim());
     expect(q.headers['Tus-Resumable'], '1.0.0');
     if (refuse) return say(403);
@@ -49,6 +53,7 @@ class FakeFiles {
         if (dropAfter >= 0) {
           bytes.add(piece.sublist(0, dropAfter));
           dropAfter = -1;
+          offline = offlineAfterDrop;
           throw http.ClientException('connection lost');
         }
         bytes.add(piece);
@@ -68,6 +73,9 @@ class FakeFiles {
 class MemoryStudio implements StudioRepository {
   final releases = <Release>[];
   Object? failUpload;
+
+  /// While set, uploads find no connection.
+  Completer<void>? offline;
   final sent = <String>[];
   @override
   Future<({List<Release> releases, int listeners})> load() async => (releases: [...releases], listeners: 3);
@@ -94,6 +102,12 @@ class MemoryStudio implements StudioRepository {
   @override
   Future<void> upload(FileUpload u, void Function() onProgress) async {
     if (failUpload != null) throw failUpload!;
+    if (offline != null) {
+      u.waiting = true;
+      onProgress();
+      await offline!.future;
+      u.waiting = false;
+    }
     sent.add(u.path);
   }
 }
@@ -106,7 +120,7 @@ void main() {
   });
   tearDown(() => dir.deleteSync(recursive: true));
   File make(int size) => File('${dir.path}/song.mp3')..writeAsBytesSync(List.generate(size, (i) => i * 7 % 251));
-  FileUpload upload(File f) => FileUpload(bucket: 'music-audio', path: 'r/s.mp3', file: f);
+  FileUpload upload(File f, {bool patient = false}) => FileUpload(bucket: 'music-audio', path: 'r/s.mp3', file: f, patient: patient);
 
   group('uploading', () {
     const size = LiveStudioRepository.piece + 1000;
@@ -134,6 +148,24 @@ void main() {
       expect(files.bytes.length, 3000);
     });
 
+    test('a song waits as long as it takes for a connection, then continues', () async {
+      final files = FakeFiles()..dropAfter = 5000..offlineAfterDrop = 20, file = make(size), waited = <bool>[];
+      final u = upload(file, patient: true);
+      await (await files.repo()).upload(u, () { if (waited.isEmpty || waited.last != u.waiting) waited.add(u.waiting); });
+      expect(waited, [false, true, false]);
+      expect(files.asked.skip(1), ['PATCH 0', 'HEAD', 'PATCH 5000']);
+      expect(files.bytes.toBytes(), file.readAsBytesSync());
+    });
+
+    test('a picture, or a file that is gone, does not wait for ever', () async {
+      final files = FakeFiles()..offline = 100;
+      await expectLater((await files.repo()).upload(upload(make(10)), () {}), throwsA(isA<OfflineException>()));
+      final file = make(3000), u = upload(file, patient: true);
+      await expectLater((await files.repo()).upload(u, () { if (u.waiting && file.existsSync()) file.deleteSync(); }), throwsA(isA<OfflineException>()));
+      expect(u.waiting, isFalse);
+      expect(files.offline, greaterThan(50));
+    });
+
     test('starts again when the server forgot the first part', () async {
       final files = FakeFiles()..dropAfter = 100..forget = true, file = make(3000);
       await (await files.repo()).upload(upload(file), () {});
@@ -148,6 +180,23 @@ void main() {
       files.refuse = false;
       await expectLater(repo.upload(upload(make(10))..cancelled = true, () {}), throwsA(isA<UploadCancelled>()));
       expect(files.bytes.length, 0);
+    });
+  });
+
+  group('without a connection', () {
+    test('one that is cut while it is being secured counts as none', () async {
+      final server = Server(client: MockClient((_) async => throw const HandshakeException('cut')));
+      await expectLater(server.rpc('music_catalogue', const {}), throwsA(isA<OfflineException>()));
+      await expectLater(server.raw('HEAD', '/x', token: 't'), throwsA(isA<OfflineException>()));
+    });
+
+    testWidgets('a server that never answers is given up on', (t) async {
+      Object? error;
+      unawaited(Server(client: MockClient((_) => Completer<http.Response>().future)).rpc('music_catalogue', const {}).then((_) {}, onError: (Object e) => error = e));
+      await t.pump(const Duration(seconds: 29));
+      expect(error, isNull);
+      await t.pump(const Duration(seconds: 2));
+      expect(error, isA<OfflineException>());
     });
   });
 

@@ -17,7 +17,12 @@ class OwnReleases extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ref.watch(storeProvider);
-    if (!s.canRelease) return const Empty(Icons.hourglass_empty, 'Nearly there', 'You can release music as soon as your artist profile is approved.');
+    if (!s.canRelease) {
+      return Empty(Icons.hourglass_empty, 'Nearly there', 'You can release music as soon as your artist profile is approved.', action: 'Check again', onAction: () async {
+        final ok = await s.refresh();
+        if (context.mounted && !s.canRelease) toast(context, ok ? 'We have not approved it yet.' : 'Could not refresh. Check your connection.', bad: !ok);
+      });
+    }
     if (!s.ownLoaded) {
       return s.ownFailed
           ? Empty(Icons.cloud_off, 'Your releases could not be loaded', 'Check your connection, then try again.', action: 'Try again', onAction: s.loadOwn)

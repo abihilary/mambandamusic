@@ -59,7 +59,7 @@ class ArtistPage extends ConsumerWidget {
                   left: 20,
                   bottom: 64,
                   child: Text(
-                    '${compact(a.listeners)} monthly listeners',
+                    '${compact(a.listeners)} monthly ${a.listeners == 1 ? 'listener' : 'listeners'}',
                     style: const TextStyle(color: C.text, fontWeight: FontWeight.w700, shadows: [Shadow(color: Colors.black, blurRadius: 8)]),
                   ),
                 ),
@@ -185,7 +185,7 @@ class ArtistPage extends ConsumerWidget {
                           Expanded(child: Text(a.name, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900))),
                           OutlinedButton(onPressed: () => s.toggleFollow(id), child: Text(following ? 'Following' : 'Follow')),
                         ]),
-                        if (a.listeners > 0) Text('${compact(a.listeners)} monthly listeners', style: const TextStyle(color: C.mute)),
+                        if (a.listeners > 0) Text('${compact(a.listeners)} monthly ${a.listeners == 1 ? 'listener' : 'listeners'}', style: const TextStyle(color: C.mute)),
                         const SizedBox(height: 14),
                         Text(a.bio, maxLines: 5, overflow: TextOverflow.ellipsis, style: const TextStyle(color: C.mute, height: 1.45)),
                       ]),

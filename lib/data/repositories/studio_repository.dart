@@ -13,11 +13,17 @@ import 'live_account_repository.dart';
 /// One file on its way to the server. Keeps its place, so sending it again
 /// after a lost connection continues where it stopped.
 class FileUpload {
-  FileUpload({required this.bucket, required this.path, required this.file});
+  FileUpload({required this.bucket, required this.path, required this.file, this.patient = false});
   final String bucket, path;
   final File file;
+
+  /// Waits for a connection however long it takes, rather than failing.
+  final bool patient;
   double progress = 0;
   bool cancelled = false;
+
+  /// Nothing is moving, because there is no connection.
+  bool waiting = false;
   String? _place; // the server's address for this upload
 }
 
@@ -121,8 +127,17 @@ class LiveStudioRepository implements StudioRepository {
       } catch (e) {
         final refused = e is ServerException && e.status < 500 && e.status != 409 && e.status != 423;
         if (u.progress > before) tries = 0;
-        if (refused || tries >= 4) rethrow;
-        await Future<void>.delayed(pause * pow(2, tries));
+        // A file that is gone looks like a lost connection, so look for it.
+        final wait = u.patient && e is OfflineException && u.file.existsSync();
+        if (refused || tries >= 4 && !wait) {
+          u.waiting = false;
+          rethrow;
+        }
+        if (wait && !u.waiting) {
+          u.waiting = true;
+          onProgress();
+        }
+        await Future<void>.delayed(pause * pow(2, min(tries, 3)));
         if (u.cancelled) throw const UploadCancelled();
       }
     }
@@ -164,7 +179,8 @@ class LiveStudioRepository implements StudioRepository {
       onProgress();
     }
 
-    if (at > 0) show(at);
+    u.waiting = false;
+    show(at);
     while (at < size) {
       if (u.cancelled) throw const UploadCancelled();
       final from = at, to = min(at + piece, size);

@@ -207,6 +207,7 @@ class _ReleaseEditorState extends ConsumerState<ReleaseEditor> {
             Text(u.track.title, style: const TextStyle(fontWeight: FontWeight.w800)),
             const SizedBox(height: 8),
             if (u.error == null) Meter(u.progress) else Text(problem(u.error!), style: const TextStyle(color: C.bad, fontSize: 13)),
+            if (u.error == null && u.waiting) const Padding(padding: EdgeInsets.only(top: 8), child: Text('Waiting for a connection', style: TextStyle(color: C.warn, fontSize: 13))),
           ])),
           const SizedBox(width: 10),
           if (u.error == null) Text('${(u.progress * 100).round()}%', style: const TextStyle(color: C.mute, fontSize: 12))

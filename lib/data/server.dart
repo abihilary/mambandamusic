@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show TlsException;
 
 import 'package:http/http.dart' as http;
 
@@ -34,11 +35,14 @@ class Server {
       final q = http.Request(method, uri)
         ..headers.addAll({'Content-Type': 'application/json', if (uri.toString().startsWith(base)) 'apikey': _key, if (token != null) 'Authorization': 'Bearer $token'});
       if (body != null) q.body = jsonEncode(body);
-      res = await http.Response.fromStream(await _client.send(q)).timeout(const Duration(seconds: 20));
+      final answer = await _client.send(q).timeout(const Duration(seconds: 30));
+      res = await http.Response.fromStream(answer).timeout(const Duration(seconds: 20));
     } on TimeoutException {
       throw const OfflineException();
     } on http.ClientException {
       throw const OfflineException();
+    } on TlsException {
+      throw const OfflineException(); // cut off while connecting
     }
     Object? data;
     try {
@@ -71,6 +75,8 @@ class Server {
       throw const OfflineException();
     } on http.ClientException {
       throw const OfflineException();
+    } on TlsException {
+      throw const OfflineException(); // cut off while connecting
     }
   }
 

@@ -1,7 +1,11 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:http/http.dart' as http;
 import 'package:mambanda_music/app.dart';
 import 'package:mambanda_music/core/theme.dart';
 import 'package:mambanda_music/data/models.dart';
@@ -14,7 +18,7 @@ import 'package:mambanda_music/state/store.dart';
 
 import 'fakes.dart';
 import 'studio_test.dart' show MemoryStudio;
-import 'live_catalogue_test.dart' show serving;
+import 'live_catalogue_test.dart' show answer, catalogueFrom, reply, serving;
 
 Widget app(MemoryAccount account, {CatalogueRepository catalogue = const DemoCatalogueRepository(), StudioRepository? studio}) => ProviderScope(
       overrides: [
@@ -197,6 +201,56 @@ void main() {
       expect(account.account, isNull);
       await finish(t);
     });
+  });
+
+  testWidgets('a new artist can check whether they were approved', (t) async {
+    phone(t);
+    var offline = false;
+    final account = MemoryAccount(artist(state: 'pending'));
+    final catalogue = catalogueFrom((_) async => offline ? throw http.ClientException('offline') : reply(answer()));
+    await t.pumpWidget(app(account, catalogue: catalogue, studio: MemoryStudio()));
+    await settle(t);
+    await t.tap(find.text('Create'));
+    await settle(t);
+    await t.tap(find.text('Releases'));
+    await settle(t);
+    expect(find.text('New release'), findsNothing);
+    Future<void> check() async {
+      await t.tap(find.text('Check again'));
+      await settle(t);
+    }
+    await check();
+    expect(find.text('We have not approved it yet.'), findsOneWidget);
+    await t.pump(const Duration(seconds: 6));
+    offline = true;
+    await check();
+    expect(find.text('Could not refresh. Check your connection.'), findsOneWidget);
+    offline = false;
+    account.account = artist();
+    await check();
+    expect(find.text('New release'), findsOneWidget);
+    await finish(t);
+  });
+
+  testWidgets('a song that waits for a connection says so', (t) async {
+    phone(t);
+    final studio = MemoryStudio()..offline = Completer<void>();
+    final draft = Release(id: 'd1', artistId: 'ar1', title: 'Buea Nights', type: RType.single, genre: 'Makossa', year: 2027, tracks: [], status: 'Draft', note: '');
+    studio.releases.add(draft);
+    await t.pumpWidget(app(MemoryAccount(artist()), catalogue: serving(), studio: studio));
+    await settle(t);
+    for (final label in ['Create', 'Releases', 'Buea Nights']) {
+      await t.tap(find.text(label).last);
+      await settle(t);
+    }
+    ProviderScope.containerOf(t.element(find.text('Add songs'))).read(storeProvider).addSong(draft, file: File('one.mp3'), title: 'One', seconds: 90);
+    await settle(t);
+    expect(find.text('Waiting for a connection'), findsOneWidget);
+    studio.offline!.complete();
+    await settle(t);
+    expect(find.text('Waiting for a connection'), findsNothing);
+    expect(find.text('One'), findsOneWidget);
+    await finish(t);
   });
 
   testWidgets('an artist makes a release, reads why it came back, and sends it again', (t) async {

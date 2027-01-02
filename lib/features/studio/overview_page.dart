@@ -35,8 +35,8 @@ class OverviewPage extends ConsumerWidget {
         children: [
           Kpi('Available to withdraw', s.money(s.avail), sub: '${s.money(s.pending)} clearing', accent: true),
           Kpi('Total earned', s.money(s.totalEarn), sub: 'Streams, sales, tickets, tips'),
-          Kpi('Streams', compact(streams), sub: 'Across ${s.mine.length} releases'),
-          Kpi('Followers', compact(me.followers), sub: '${compact(me.listeners)} monthly listeners'),
+          Kpi('Streams', compact(streams), sub: 'Across ${s.mine.length} ${s.mine.length == 1 ? 'release' : 'releases'}'),
+          Kpi('Followers', compact(me.followers), sub: '${compact(me.listeners)} monthly ${me.listeners == 1 ? 'listener' : 'listeners'}'),
         ],
       ),
       const SizedBox(height: 18),
