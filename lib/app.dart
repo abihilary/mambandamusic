@@ -65,8 +65,8 @@ class MambandaApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     ref.listen(storeProvider.select((s) => s.notice), (_, notice) {
       if (notice == null) return;
-      ref.read(storeProvider).notice = null;
-      messenger.currentState?..hideCurrentSnackBar()..showSnackBar(notification(notice, bad: true));
+      final store = ref.read(storeProvider)..notice = null;
+      messenger.currentState?..hideCurrentSnackBar()..showSnackBar(notification(notice, bad: !store.goodNotice));
     });
     return MaterialApp.router(
         title: 'Mambanda Music', debugShowCheckedModeBanner: false, scaffoldMessengerKey: messenger, theme: buildTheme(), routerConfig: ref.watch(routerProvider),

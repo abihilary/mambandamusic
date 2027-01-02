@@ -27,9 +27,11 @@ class ArtistProfile {
   final int followers;
 }
 
-/// The person using the app and what is saved for them.
+/// The person using the app, what is saved for them and what they bought.
 class Account {
-  Account({required this.name, required this.email, this.artist, this.wantsArtist = false, this.tracks = const {}, this.releases = const {}, this.artists = const {}, this.playlists = const []});
+  Account({required this.name, required this.email, this.artist, this.wantsArtist = false, this.tracks = const {}, this.releases = const {}, this.artists = const {}, this.playlists = const [],
+      Set<String>? ownedTracks, Set<String>? ownedReleases, this.premium, this.student, List<TicketItem>? tickets, this.owed = const [], this.paying = const []})
+      : ownedTracks = ownedTracks ?? {}, ownedReleases = ownedReleases ?? {}, tickets = tickets ?? [];
   Account.guest() : this(name: 'Guest', email: '');
   final String name, email;
   final ArtistProfile? artist;
@@ -38,6 +40,16 @@ class Account {
   final bool wantsArtist;
   final Set<String> tracks, releases, artists; // liked songs and releases, followed artists
   final List<Playlist> playlists;
+  final Set<String> ownedTracks, ownedReleases;
+  PremiumPass? premium;
+
+  /// state: waiting | approved | declined | ended
+  final ({String state, String note})? student;
+  final List<TicketItem> tickets;
+  final List<Owed> owed;
+
+  /// Orders that MTN or Orange have not answered for yet.
+  final List<String> paying;
   bool get guest => email.isEmpty;
 }
 
@@ -45,6 +57,9 @@ class Account {
 abstract interface class AccountRepository {
   /// Whoever was using the app last, or null.
   Future<Account?> restore();
+
+  /// That person as this phone last saw them, for when there is no connection.
+  Future<Account?> last();
   Future<Account> continueAsGuest();
   Future<Account> signIn(String email, String password);
   Future<Account> signInWithGoogle();
@@ -89,6 +104,8 @@ class DemoAccountRepository implements AccountRepository {
 
   @override
   Future<Account?> restore() async => account;
+  @override
+  Future<Account?> last() async => account;
   @override
   Future<Account> continueAsGuest() async => account = Account.guest();
   @override

@@ -8,33 +8,33 @@ import 'analytics_page.dart';
 import 'artist_form.dart';
 import 'boost_page.dart';
 import 'distribute_page.dart';
-import 'events_page.dart';
 import 'overview_page.dart';
 import 'releases_page.dart';
+import 'shows_page.dart';
 import 'wallet_page.dart';
 import 'rights_page.dart';
 import '../reels/create_reel_page.dart';
 
 final studioTabProvider = StateProvider<String>((ref) => 'overview');
 
-const _tabs = {
-  'overview': 'Overview', 'reels': 'Create Reel', 'releases': 'Releases', 'distribute': 'Distribute', 'wallet': 'Wallet',
-  'boost': 'Boost', 'events': 'Events', 'analytics': 'Analytics', 'rights': 'Rights',
-};
+const _tabs = {'overview': 'Overview', 'releases': 'Releases', 'shows': 'Shows', 'wallet': 'Wallet', 'analytics': 'Analytics'};
+
+/// Ideas that only the demo shows. Nothing stands behind them yet.
+const _demoTabs = {'reels': 'Create Reel', 'distribute': 'Distribute', 'boost': 'Boost', 'rights': 'Rights'};
 
 class StudioPage extends ConsumerWidget {
   const StudioPage({super.key});
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ref.watch(storeProvider);
-    final tab = ref.watch(studioTabProvider);
+    final tabs = {..._tabs, if (s.demo) ..._demoTabs}, chosen = ref.watch(studioTabProvider), tab = tabs.containsKey(chosen) ? chosen : 'overview';
     if (!(s.profile?.state == 'approved' || s.profile?.state == 'pending')) return const Scaffold(body: SafeArea(child: StudioDoor()));
     final body = switch (tab) {
       'releases' => const ReleasesPage(),
       'distribute' => const DistributePage(),
       'wallet' => const WalletPage(),
       'boost' => const BoostPage(),
-      'events' => const EventsPage(),
+      'shows' => const ShowsPage(),
       'analytics' => const AnalyticsPage(),
       'rights' => const RightsPage(),
       'reels' => const CreateReelPage(),
@@ -47,10 +47,14 @@ class StudioPage extends ConsumerWidget {
             padding: const EdgeInsets.fromLTRB(20, 10, 8, 4),
             child: Row(children: [
               Expanded(child: Text('Studio', style: display(24))),
-              IconButton(onPressed: () => context.push('/profile'), icon: CoverArt('av${s.user!.name}', size: 32, round: true)),
+              IconButton(tooltip: 'Profile and settings', onPressed: () => context.push('/profile'), icon: CoverArt('av${s.user!.name}', size: 32, round: true)),
             ]),
           ),
-          _StudioTabs(items: _tabs, value: tab, onChanged: (v) => ref.read(studioTabProvider.notifier).state = v),
+          _StudioTabs(items: tabs, value: tab, onChanged: (v) {
+            ref.read(studioTabProvider.notifier).state = v;
+            if (v == 'wallet') s.loadWallet();
+            if (v == 'shows') s.loadShows();
+          }),
           const SizedBox(height: 6),
           Expanded(child: body),
         ]),
@@ -84,7 +88,7 @@ class _StudioTabs extends StatelessWidget {
                 child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
                   AnimatedDefaultTextStyle(
                     duration: const Duration(milliseconds: 180),
-                    style: TextStyle(color: active ? C.text : C.mute, fontWeight: active ? FontWeight.w900 : FontWeight.w700, fontSize: 12),
+                    style: display(12, w: active ? FontWeight.w800 : FontWeight.w700, color: active ? C.text : C.mute),
                     child: Text(entry.value),
                   ),
                   const SizedBox(height: 8),

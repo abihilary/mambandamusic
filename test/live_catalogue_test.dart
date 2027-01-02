@@ -28,7 +28,7 @@ Map<String, Object?> answer({bool withMusic = true}) => {
             'tickets': [{'id': 'tk', 'name': 'Regular', 'price': 3000, 'capacity': 200}]},
       ],
       'home': [if (withMusic) {'id': 'h', 'title': 'Hear it first', 'subtitle': '', 'sponsored': true, 'release_id': 'r-1', 'event_id': null}],
-      'settings': {'music_fee_pct': 15, 'booking_fee_pct': 7.5, 'min_withdrawal': 3000, 'premium_individual': 1200},
+      'settings': {'music_fee_pct': 15, 'booking_fee_pct': 7.5, 'min_withdrawal': 3000, 'premium_individual': 1200, 'sales_on': 1},
     };
 
 http.Response reply(Object? body, [int code = 200]) => http.Response.bytes(utf8.encode(jsonEncode(body)), code);
@@ -46,7 +46,7 @@ void main() {
     expect(s.artist('a1').photo, endsWith('/artists/p%201.png'));
     expect(s.artist(s.events.single.artistId).name, 'Mambanda');
     expect(s.home.single.releaseId, 'r-1');
-    expect([s.avail, s.pending, s.totalEarn, s.ledger.length, s.campaigns.length, s.methods.length], everyElement(0));
+    expect([s.avail, s.campaigns.length, s.shows.length], everyElement(0));
     s.dispose();
   });
 

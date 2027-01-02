@@ -2,19 +2,11 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme.dart';
+import '../../data/problem.dart';
 import '../../data/repositories/account_repository.dart';
-import '../../data/repositories/catalogue_repository.dart';
 import '../../data/server.dart';
 import '../../state/store.dart';
 import '../../widgets/common.dart';
-
-/// What to tell someone when an account action fails.
-String problem(Object e) => switch (e) {
-      ServerException(status: < 500 && != 404) => '$e',
-      SignedOutException(:final message) => message,
-      OfflineException() => 'No connection. Check your internet, then try again.',
-      _ => 'Something went wrong. Try again in a moment.',
-    };
 
 enum _Step { start, signIn, signUp, confirm, forgot, resetCode, newPassword }
 
@@ -125,7 +117,7 @@ class _WelcomePageState extends ConsumerState<WelcomePage> {
         _Step.start => [
             Text('Music from Cameroon.\nPaid fairly.', style: display(32)),
             const SizedBox(height: 14),
-            const Text('Stream free with short ads, buy songs and albums, get tickets, or release your own music to every store and get paid in FCFA.', style: TextStyle(color: C.mute, fontSize: 16, height: 1.5)),
+            const Text('Listen free, get tickets to shows, or release your own music and get paid in FCFA.', style: TextStyle(color: C.mute, fontSize: 16, height: 1.5)),
             const SizedBox(height: 32),
             _button('Sign in', () => _go(_Step.signIn)),
             const SizedBox(height: 10),
@@ -138,6 +130,7 @@ class _WelcomePageState extends ConsumerState<WelcomePage> {
             const SizedBox(height: 14),
             const Text('One Mambanda account works in both Mambanda Music and Mambanda Market.', textAlign: TextAlign.center, style: TextStyle(color: C.mute, fontSize: 13)),
             TextButton(onPressed: _busy ? null : () => _run((s) => s.continueAsGuest()), child: const Text('Look around as a guest', style: TextStyle(color: C.mute))),
+            _legal(),
           ],
         _Step.signIn => [
             ..._title('Sign in', 'Use your Mambanda account. The one you use in Mambanda Market works here.'),
@@ -151,7 +144,7 @@ class _WelcomePageState extends ConsumerState<WelcomePage> {
           ],
         _Step.signUp => [
             ..._title('Create your account', 'It also works in Mambanda Market.'),
-            _choice(false, Icons.headphones, 'I want to listen', 'Stream, buy music, book shows'),
+            _choice(false, Icons.headphones, 'I want to listen', 'Find music and shows'),
             const SizedBox(height: 10),
             _choice(true, Icons.mic, 'I make music', 'You will set up your artist profile next'),
             const SizedBox(height: 18),
@@ -162,6 +155,7 @@ class _WelcomePageState extends ConsumerState<WelcomePage> {
             _button('Create account', _signUp),
             _link('I already have an account', () => _go(_Step.signIn)),
             _back(),
+            _legal(),
           ],
         _Step.confirm => [
             ..._title('Check your email', 'We sent a code to $_mail. If it is not there, look in spam.'),
@@ -214,6 +208,19 @@ class _WelcomePageState extends ConsumerState<WelcomePage> {
         ),
       );
   Widget _link(String label, VoidCallback onTap) => Center(child: TextButton(onPressed: _busy ? null : onTap, child: Text(label)));
+  /// For accounts made with an email address and with Google alike.
+  Widget _legal() {
+    const quiet = TextStyle(color: C.mute, fontSize: 12);
+    Widget page(String name, String path) => TextButton(
+          style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 6), minimumSize: const Size(0, 44)),
+          onPressed: () => openPage(context, '${Server.site}/$path'),
+          child: Text(name, style: quiet.copyWith(decoration: TextDecoration.underline)),
+        );
+    return Wrap(alignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.center, children: [
+      const Text('Creating an account means you accept our', style: quiet), page('terms', 'terms'), const Text('and', style: quiet), page('privacy policy', 'privacy'),
+    ]);
+  }
+
   Widget _back() => Center(child: TextButton(onPressed: _busy ? null : () => _go(_Step.start), child: const Text('Back', style: TextStyle(color: C.mute))));
 
   Widget _input(String label, TextEditingController c, {TextInputType? type, List<String>? hints, TextCapitalization capital = TextCapitalization.none, VoidCallback? onDone, bool secret = false}) => Padding(

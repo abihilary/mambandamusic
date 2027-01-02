@@ -10,7 +10,7 @@ import '../../widgets/mini_player.dart';
 import '../../widgets/tiles.dart';
 import '../studio/studio_page.dart';
 
-/// Mambanda Market: where fans buy songs, albums and tickets.
+/// Where fans buy songs, albums and tickets. Where no music is sold, only shows.
 class MarketPage extends ConsumerStatefulWidget {
   const MarketPage({super.key});
   @override
@@ -28,19 +28,20 @@ class _MarketPageState extends ConsumerState<MarketPage> {
           'Price, low to high' => a.price.compareTo(b.price),
           _ => b.sales.compareTo(a.sales),
         });
-    final evs = s.events.where((e) => city == 'All' || e.city == city).toList()..sort((a, b) => a.date.compareTo(b.date));
+    final cities = {for (final e in s.events) if (!e.online) e.city}.toList()..sort(), place = cities.contains(city) ? city : 'All';
+    final evs = s.events.where((e) => place == 'All' || e.city == place).toList()..sort((a, b) => a.date.compareTo(b.date));
+    final music = s.sellsMusic && seg == 'Music';
     final songs = [for (final r in rels) for (final t in r.tracks) (t: t, r: r)]..sort((a, b) => b.t.plays.compareTo(a.t.plays));
     return Scaffold(
       body: SafeArea(
         child: ListView(children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 8, 4, 0),
-            child: Row(children: [Expanded(child: Text('Mambanda Market', style: display(22))), const CartFab()]),
+            child: Row(children: [Expanded(child: Text(s.sellsMusic ? 'Market' : 'Shows', style: display(22))), const CartFab()]),
           ),
-          Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 12), child: Text('Buy songs and albums. Book tickets. Artists keep ${pct(100 - s.prices.musicFeePct)} of every sale.', style: const TextStyle(color: C.mute))),
-          Chips(items: const ['Music', 'Tickets'], value: seg, onChanged: (v) => setState(() => seg = v)),
-          const SizedBox(height: 8),
-          if (seg == 'Music') ...[
+          Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 12), child: Text(s.sellsMusic ? 'Buy songs and albums. Book tickets. Artists keep ${pct(100 - s.prices.musicFeePct)} of every sale.' : 'Concerts and live music near you.', style: const TextStyle(color: C.mute))),
+          if (s.sellsMusic) ...[Chips(items: const ['Music', 'Shows'], value: seg, onChanged: (v) => setState(() => seg = v)), const SizedBox(height: 8)],
+          if (music) ...[
             Chips(items: const ['All', ...kGenres], value: genre, onChanged: (v) => setState(() => genre = v)),
             const SizedBox(height: 8),
             Chips(items: const ['Popular', 'Newest', 'Price, low to high'], value: sort, onChanged: (v) => setState(() => sort = v)),
@@ -64,18 +65,18 @@ class _MarketPageState extends ConsumerState<MarketPage> {
               for (var i = 0; i < songs.length && i < 8; i++)
                 TrackTile(songs[i].t, songs[i].r, showCover: true, queue: songs, queueIndex: i,
                     trailing: s.owns(songs[i].t, songs[i].r)
-                        ? const Pill('Owned', color: C.lime)
+                        ? const Text('Yours', style: TextStyle(color: C.lime, fontWeight: FontWeight.w800))
                         : TextButton(
                             onPressed: () { final e = s.addTrack(songs[i].t.id); toast(context, e ?? 'Added to cart', bad: e != null); },
                             child: Text(s.money(songs[i].t.price), style: const TextStyle(color: C.lime, fontWeight: FontWeight.w900)))),
             ],
           ] else ...[
-            Chips(items: const ['All', ...kCities], value: city, onChanged: (v) => setState(() => city = v)),
+            if (cities.length > 1) Chips(items: ['All', ...cities], value: place, onChanged: (v) => setState(() => city = v)),
             const SizedBox(height: 14),
-            if (evs.isEmpty) const Empty(Icons.confirmation_number_outlined, 'No shows here yet', 'Try another city.')
+            if (evs.isEmpty) const Empty(Icons.confirmation_number_outlined, 'No shows yet', 'New shows appear here as soon as they are announced.')
             else for (final e in evs) Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 10), child: EventCard(e)),
           ],
-          if (s.user?.role == 'artist') ...[
+          if (s.demo && s.user?.role == 'artist') ...[
             const SectionHead('For artists'),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20),

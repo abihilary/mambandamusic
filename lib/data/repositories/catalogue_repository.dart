@@ -24,6 +24,9 @@ class Catalogue {
 abstract interface class CatalogueRepository {
   Future<Catalogue> load();
 
+  /// The catalogue as this phone last saw it, for when there is no connection.
+  Future<Catalogue?> last();
+
   /// Where to stream a song from.
   Future<Uri> songUrl(String trackId);
 }
@@ -32,6 +35,8 @@ class DemoCatalogueRepository implements CatalogueRepository {
   const DemoCatalogueRepository();
   @override
   Future<Catalogue> load() async => Catalogue(artists: seedArtists(), releases: seedReleases(), events: seedEvents(), moods: seedMoods(), reels: seedReels());
+  @override
+  Future<Catalogue?> last() async => null;
   @override
   Future<Uri> songUrl(String trackId) => throw UnsupportedError('Demo songs are generated on the phone');
 }

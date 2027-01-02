@@ -3,25 +3,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/fmt.dart';
 import '../../core/theme.dart';
-import '../../data/models.dart';
 import '../../state/store.dart';
 import '../../widgets/common.dart';
 
 /// Money received on one calendar day.
 typedef DayIncome = ({DateTime day, int amount});
 
-/// Income per day for the last [days] days, oldest first. Payouts, fees and ad
-/// spending are not income, so only the four earning kinds count.
-List<DayIncome> dailyIncome(List<LedgerEntry> ledger, DateTime now, {int days = 14}) {
-  const income = {'streams', 'sales', 'tickets', 'tips'};
-  return List.generate(days, (i) {
-    final day = DateTime(now.year, now.month, now.day - (days - 1 - i));
-    final amount = ledger
-        .where((l) => income.contains(l.kind) && l.amt > 0 && DateUtils.isSameDay(l.t, day))
-        .fold(0, (a, l) => a + l.amt);
-    return (day: day, amount: amount);
-  });
-}
+/// Puts a date on each amount. The last one is today.
+List<DayIncome> dated(List<int> amounts, DateTime today) =>
+    [for (final (i, n) in amounts.indexed) (day: DateTime(today.year, today.month, today.day - (amounts.length - 1 - i)), amount: n)];
 
 class AnalyticsPage extends ConsumerWidget {
   const AnalyticsPage({super.key});
@@ -31,11 +21,11 @@ class AnalyticsPage extends ConsumerWidget {
     final s = ref.watch(storeProvider);
     final releases = s.mine.where((r) => r.status != 'Draft').toList()..sort((a, b) => b.sales.compareTo(a.sales));
     final songs = releases.expand((r) => r.tracks).where((t) => t.plays > 0).toList()..sort((a, b) => b.plays.compareTo(a.plays));
-    final shows = s.myEvents;
+    final shows = s.shows.where((e) => e.status == 'live').toList();
     if (releases.isEmpty && shows.isEmpty) {
-      return const Empty(Icons.bar_chart, 'No figures yet', 'Publish a release or a show and its results appear here.');
+      return const Empty(Icons.bar_chart, 'No figures yet', 'Once a release or a show is live, its results appear here.');
     }
-    final days = dailyIncome(s.ledger, DateTime.now());
+    final days = dated(s.wallet?.days ?? const [], DateTime.now());
     final total = days.fold(0, (a, d) => a + d.amount);
     final streams = releases.fold(0, (a, r) => a + r.streams);
     final sales = releases.fold(0, (a, r) => a + r.sales);
@@ -43,16 +33,14 @@ class AnalyticsPage extends ConsumerWidget {
 
     return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 30), children: [
       Row(children: [
-        Expanded(child: Kpi('Streams', compact(streams))),
-        const SizedBox(width: 10),
-        Expanded(child: Kpi('Sales', fmtN(sales))),
+        Expanded(child: Kpi('Plays', compact(streams))),
+        if (s.digital || sales > 0) ...[const SizedBox(width: 10), Expanded(child: Kpi('Sales', fmtN(sales)))],
         const SizedBox(width: 10),
         Expanded(child: Kpi('Tickets', fmtN(tickets))),
       ]),
-      _head('Money in, last 14 days', s.money(total)),
-      _IncomeChart(days: days, money: s.money),
+      if (days.isNotEmpty) ...[_head('Money in, last 14 days', s.money(total)), _IncomeChart(days: days, money: s.money)],
       if (songs.isNotEmpty) ...[
-        _head('Most played songs', 'Streams'),
+        _head('Most played songs', 'Plays'),
         for (final t in songs.take(5)) _Bar(t.title, compact(t.plays), t.plays / songs.first.plays),
       ],
       if (sales > 0) ...[
@@ -64,7 +52,7 @@ class AnalyticsPage extends ConsumerWidget {
         for (final e in shows) _Bar(e.title, '${fmtN(e.sold)} of ${fmtN(e.cap)}', e.cap == 0 ? 0 : e.sold / e.cap),
       ],
       if (s.campaigns.isNotEmpty) ...[
-        _head('Boost', '${s.campaigns.length} campaigns'),
+        _head('Boost', many(s.campaigns.length, 'campaign')),
         Panel(
           child: Column(children: [
             Row2('Times seen', fmtN(s.campaigns.fold(0, (a, c) => a + c.impr))),

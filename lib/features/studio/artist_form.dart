@@ -5,11 +5,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/pick.dart';
 import '../../core/theme.dart';
+import '../../data/problem.dart';
 import '../../data/repositories/account_repository.dart';
 import '../../state/store.dart';
 import '../../widgets/common.dart';
 import '../../widgets/cover.dart';
-import '../auth/welcome_page.dart' show problem;
 
 /// What Studio shows someone without an artist profile that can be used.
 class StudioDoor extends ConsumerWidget {

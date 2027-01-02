@@ -75,7 +75,9 @@ class LiveStudioRepository implements StudioRepository {
           Release(
             id: r['id'], artistId: r['artist_id'], title: r['title'], type: RType.values.byName(r['kind']), genre: r['genre'],
             year: DateTime.parse(r['release_at']).toLocal().year, date: DateTime.parse(r['release_at']).toLocal(), price: r['price'], desc: r['description'],
-            upc: r['upc'], note: r['note'], coverPath: Server.cover(r['cover_path']), coverFile: r['cover_path'],
+            upc: r['upc'], note: r['note'], sales: r['sold'] ?? 0,
+            shares: [for (final x in ((r['shares'] as List?) ?? const []).cast<Map<String, dynamic>>()) ReleaseShare(x['id'], x['email'], x['role'], x['pct'], x['state'])],
+            coverPath: Server.cover(r['cover_path']), coverFile: r['cover_path'],
             status: switch (r['state']) { 'draft' => 'Draft', 'review' => 'In review', 'returned' => 'Needs changes', 'removed' => 'Taken down', 'scheduled' => 'Scheduled', _ => 'Live' },
             tracks: [for (final t in (r['tracks'] as List).cast<Map<String, dynamic>>()) Track(t['id'], t['title'], t['duration_s'], t['plays'], price: t['price'], isrc: t['isrc'], streamed: true, file: t['audio_path'])],
           ),

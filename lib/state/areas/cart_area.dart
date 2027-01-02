@@ -4,119 +4,114 @@ import '../../core/fmt.dart';
 import '../../data/models.dart';
 import 'library_area.dart';
 import 'settings_area.dart';
-import 'wallet_area.dart';
 
-class Receipt {
-  final int total, tickets, music;
-  final bool plan;
-  final List<CartLine> lines;
-  Receipt(this.total, this.tickets, this.music, this.plan, this.lines);
-}
-
-/// Cart, checkout and ticket actions.
-mixin CartArea on SettingsArea, LibraryArea, WalletArea {
+/// What someone is about to buy. Adding answers why not, or null.
+mixin CartArea on SettingsArea, LibraryArea {
   final List<CartItem> cart = [];
+
+  /// The order made for this cart. It lasts until the cart changes, so trying
+  /// again never pays for the same things twice.
+  String? orderId;
+
+  /// Tickets of one type that can be bought at a time.
+  static const most = 6;
+
   int get cartCount => cart.fold(0, (a, c) => a + c.qty);
-  String? addTrack(String id) {
-    final x = trackById(id)!;
-    if (owns(x.$1, x.$2)) return 'You already own this song';
-    if (cart.any((c) => c.kind == 'track' && c.ref == id)) return 'Already in your cart';
-    cart.add(CartItem('track', id));
+  void _changed() {
+    orderId = null;
     notifyListeners();
+  }
+
+  CartItem? _inCart(String kind, String ref, [String? tier]) => cart.where((c) => c.kind == kind && c.ref == ref && c.tier == tier).firstOrNull;
+
+  String? addTrack(String id) {
+    final (t, r) = trackById(id)!;
+    if (owns(t, r)) return 'You already own this song';
+    if (_inCart('track', id) != null) return 'Already in your cart';
+    if (_inCart('release', r.id) != null) return '${r.title} is in your cart, and this song is part of it';
+    cart.add(CartItem('track', id));
+    _changed();
     return null;
   }
+
   String? addRelease(String id) {
     if (ownedR.contains(id)) return 'You already own this';
-    if (cart.any((c) => c.kind == 'release' && c.ref == id)) return null;
+    if (_inCart('release', id) != null) return null;
     final r = rel(id)!;
     cart.removeWhere((c) => c.kind == 'track' && r.tracks.any((t) => t.id == c.ref));
     cart.add(CartItem('release', id));
-    notifyListeners();
+    _changed();
     return null;
   }
+
+  int ticketsInCart(String evId, String tier) => _inCart('ticket', evId, tier)?.qty ?? 0;
   void addTickets(String evId, Map<String, int> qty) {
     qty.forEach((tier, q) {
-      if (q <= 0) return;
-      final ex = cart.where((c) => c.kind == 'ticket' && c.ref == evId && c.tier == tier).firstOrNull;
-      if (ex != null) { ex.qty = q; } else { cart.add(CartItem('ticket', evId, tier: tier, qty: q)); }
+      final had = _inCart('ticket', evId, tier);
+      if (q <= 0) {
+        cart.remove(had);
+      } else if (had != null) {
+        had.qty = min(q, most);
+      } else {
+        cart.add(CartItem('ticket', evId, tier: tier, qty: min(q, most)));
+      }
     });
-    notifyListeners();
+    _changed();
   }
-  void addTip(String artistId, int amt) { cart.add(CartItem('tip', artistId, amt: amt)); notifyListeners(); }
-  void addPlan([String optionId = 'individual']) {
-    if (prem) return;
-    final option = prices.option(optionId);
-    cart.removeWhere((item) => item.kind == 'plan');
-    cart.add(CartItem('plan', option.id));
-    notifyListeners();
+
+  void addTip(String artistId, int amt) {
+    cart.remove(_inCart('tip', artistId));
+    cart.add(CartItem('tip', artistId, amt: amt));
+    _changed();
   }
-  /// Drops anything that is no longer on sale.
-  void pruneCart() => cart.removeWhere((c) => switch (c.kind) {
-        'track' => trackById(c.ref) == null,
-        'release' => rel(c.ref) == null,
-        'ticket' => !(ev(c.ref)?.tiers.any((t) => t.id == c.tier) ?? false),
-        _ => false,
-      });
-  void removeCart(CartItem c) { cart.remove(c); notifyListeners(); }
 
-  List<CartLine> get lines => cart.map((c) {
-        switch (c.kind) {
-          case 'track':
-            final x = trackById(c.ref)!;
-            return CartLine(c, x.$1.title, 'Song by ${artist(x.$2.artistId).name}', x.$1.price, x.$2.id, cover: x.$2.coverPath);
-          case 'release':
-            final r = rel(c.ref)!;
-            return CartLine(c, r.title, '${r.type.label} by ${artist(r.artistId).name}', r.price, r.id, cover: r.coverPath);
-          case 'ticket':
-            final e = ev(c.ref)!;
-            final t = e.tiers.firstWhere((t) => t.id == c.tier);
-            return CartLine(c, e.title, '${t.name} ticket, ${fmtDate(e.date)}', t.price, 'ev${e.id}', ticket: true, cover: e.cover);
-          case 'tip':
-            return CartLine(c, 'Tip for ${artist(c.ref).name}', 'Goes straight to the artist', c.amt, 'av${c.ref}');
-          default:
-            final option = prices.option(c.ref);
-            return CartLine(c, 'Mambanda Premium ${option.name}', '${option.accounts}, billed monthly', option.price, 'prem_${option.id}');
-        }
-      }).toList();
-  int get subTotal => lines.fold(0, (a, l) => a + l.total);
-  int get bookingFee => prices.bookingFee(lines.where((l) => l.ticket).fold(0, (a, l) => a + l.total));
-  int get cartTotal => subTotal + bookingFee;
+  String? addPlan([String optionId = 'individual']) {
+    final p = premium;
+    if (prem && p!.tier != optionId) return 'Your plan runs until ${fmtDate(p.until)}. You can change after that.';
+    cart.removeWhere((c) => c.kind == 'plan');
+    cart.add(CartItem('plan', prices.option(optionId).id));
+    _changed();
+    return null;
+  }
 
-  Receipt fulfill() {
-    final L = lines, total = cartTotal;
-    var tk = 0, mu = 0, pl = false;
-    for (final c in cart) {
-      switch (c.kind) {
-        case 'track':
-          final x = trackById(c.ref)!;
-          ownedT.add(c.ref); x.$2.sales++; mu++;
-          if (x.$2.artistId == meId) { final n = (x.$1.price * prices.artistShare).round(); earn['sales'] = earn['sales']! + n; ledgerAdd('Song sale, ${x.$1.title}', n, 'sales', pending: true); }
-        case 'release':
-          final r = rel(c.ref)!;
-          ownedR.add(r.id); r.sales++; mu++;
-          if (r.artistId == meId) { final n = (r.price * prices.artistShare).round(); earn['sales'] = earn['sales']! + n; ledgerAdd('${r.type.label} sale, ${r.title}', n, 'sales', pending: true); }
-        case 'ticket':
-          final e = ev(c.ref)!; final t = e.tiers.firstWhere((t) => t.id == c.tier);
-          for (var i = 0; i < c.qty; i++) {
-            tickets.insert(0, TicketItem('MMB-${_code(4)}-${1000 + Random().nextInt(9000)}', e.id, t.id, t.price));
-          }
-          t.sold = min(t.cap, t.sold + c.qty); tk += c.qty;
-          if (e.artistId == meId) { final n = (t.price * c.qty * .97).round(); earn['tickets'] = earn['tickets']! + n; ledgerAdd('Ticket sales, ${e.title} (x${c.qty})', n, 'tickets', pending: true); }
-        case 'tip':
-          if (c.ref == meId) { final n = (c.amt * .95).round(); earn['tips'] = earn['tips']! + n; ledgerAdd('Fan tip', n, 'tips', pending: true); }
-        default:
-          plan = 'premium'; premiumTier = prices.option(c.ref).id; pl = true;
+  void removeCart(CartItem c) {
+    cart.remove(c);
+    _changed();
+  }
+
+  /// Drops what can no longer be bought. Once there is an order, its seats are
+  /// held, so they look sold here but are not.
+  void pruneCart() {
+    final before = cartCount;
+    Tier? tier(CartItem c) => ev(c.ref)?.tiers.where((t) => t.id == c.tier).firstOrNull;
+    cart.removeWhere((c) {
+      if (c.kind != 'ticket') {
+        if (!sellsMusic) return true;
+        if (c.kind == 'track') return switch (trackById(c.ref)) { (final t, final r) => owns(t, r), null => true };
+        return c.kind == 'release' && (rel(c.ref) == null || ownedR.contains(c.ref)) || c.kind == 'tip' && artists.every((a) => a.id != c.ref);
+      }
+      final e = ev(c.ref), t = tier(c);
+      return e == null || t == null || !sellsShow(e) || e.over || orderId == null && t.left <= 0;
+    });
+    if (orderId == null) {
+      for (final c in cart.where((c) => c.kind == 'ticket')) {
+        c.qty = min(c.qty, tier(c)!.left);
       }
     }
-    cart.clear();
-    notifyListeners();
-    return Receipt(total, tk, mu, pl, L);
+    if (cartCount != before) orderId = null;
   }
 
-  String _code(int n) { const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; final r = Random(); return List.generate(n, (_) => a[r.nextInt(a.length)]).join(); }
-
-  // ticket actions
-  void transferTicket(TicketItem t) { t.status = 'transferred'; notifyListeners(); }
-  void listTicket(TicketItem t) { t.status = 'listed'; notifyListeners(); }
-  void unlistTicket(TicketItem t) { t.status = 'valid'; notifyListeners(); }
+  List<CartLine> get lines => [
+        for (final c in cart)
+          switch (c.kind) {
+            'track' => switch (trackById(c.ref)!) { (final t, final r) => CartLine(c, t.title, 'Song by ${artist(r.artistId).name}', t.price, r.id, cover: r.coverPath) },
+            'release' => switch (rel(c.ref)!) { final r => CartLine(c, r.title, '${r.type.label} by ${artist(r.artistId).name}', r.price, r.id, cover: r.coverPath) },
+            'ticket' => switch ((ev(c.ref)!, ev(c.ref)!.tiers.firstWhere((t) => t.id == c.tier))) { (final e, final t) => CartLine(c, e.title, '${t.name}, ${fmtDate(e.date)}', t.price, 'ev${e.id}', show: e, cover: e.cover) },
+            'tip' => CartLine(c, 'Tip for ${artist(c.ref).name}', '${prices.tipFeePct} percent goes to Mambanda', c.amt, 'av${c.ref}'),
+            _ => switch (prices.option(c.ref)) { final o => CartLine(c, 'Premium ${o.name}', '30 days. It does not renew by itself', o.price, 'prem_${o.id}') },
+          },
+      ];
+  int get subTotal => lines.fold(0, (a, l) => a + l.total);
+  int get bookingFee => prices.bookingFee(lines.where((l) => l.show != null).fold(0, (a, l) => a + l.total));
+  int get cartTotal => subTotal + bookingFee;
 }

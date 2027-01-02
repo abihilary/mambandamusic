@@ -2,8 +2,10 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
 import 'package:mambanda_music/app.dart';
@@ -11,20 +13,27 @@ import 'package:mambanda_music/core/theme.dart';
 import 'package:mambanda_music/data/models.dart';
 import 'package:mambanda_music/data/repositories/account_repository.dart';
 import 'package:mambanda_music/data/repositories/catalogue_repository.dart';
+import 'package:mambanda_music/data/repositories/shop_repository.dart';
 import 'package:mambanda_music/data/repositories/studio_repository.dart';
 import 'package:mambanda_music/features/studio/analytics_page.dart';
+import 'package:mambanda_music/features/studio/door_page.dart';
 import 'package:mambanda_music/features/studio/release_editor.dart';
+import 'package:mambanda_music/features/studio/show_editor.dart';
 import 'package:mambanda_music/state/store.dart';
+import 'package:qr_flutter/qr_flutter.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fakes.dart';
 import 'studio_test.dart' show MemoryStudio;
 import 'live_catalogue_test.dart' show answer, catalogueFrom, reply, serving;
 
-Widget app(MemoryAccount account, {CatalogueRepository catalogue = const DemoCatalogueRepository(), StudioRepository? studio}) => ProviderScope(
+Widget app(MemoryAccount account, {CatalogueRepository catalogue = const DemoCatalogueRepository(), StudioRepository? studio, ShopRepository? shop, bool digital = true}) => ProviderScope(
       overrides: [
         accountRepositoryProvider.overrideWithValue(account),
         catalogueRepositoryProvider.overrideWithValue(catalogue),
         studioRepositoryProvider.overrideWithValue(studio),
+        shopRepositoryProvider.overrideWithValue(shop ?? DemoShopRepository(account)),
+        digitalProvider.overrideWithValue(digital),
       ],
       child: const MambandaApp(),
     );
@@ -50,15 +59,15 @@ void phone(WidgetTester t) {
 }
 
 /// Opens every main tab and every Studio page, and fails on any error.
-Future<void> tour(WidgetTester t) async {
-  for (final tab in ['Search', 'Market', 'Library', 'Premium', 'Create', 'Home']) {
+Future<void> tour(WidgetTester t, {bool demo = false, bool digital = true}) async {
+  for (final tab in ['Search', digital ? 'Market' : 'Shows', 'Library', if (digital) 'Premium', 'Create', 'Home']) {
     await t.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text(tab)));
     await settle(t);
     expect(t.takeException(), isNull, reason: tab);
   }
   await t.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Create')));
   await settle(t);
-  for (final page in ['Create Reel', 'Releases', 'Distribute', 'Wallet', 'Boost', 'Events', 'Analytics', 'Rights']) {
+  for (final page in ['Releases', 'Shows', 'Wallet', 'Analytics', if (demo) ...['Create Reel', 'Distribute', 'Boost', 'Rights']]) {
     final tab = find.text(page).first;
     await t.ensureVisible(tab);
     await t.tap(tab);
@@ -72,7 +81,11 @@ void main() {
   // frame after the app has gone, which fails the test.
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
+    SharedPreferences.setMockInitialValues({});
     GoogleFonts.config.allowRuntimeFetching = false;
+    for (final name in ['dev.steenbakker.mobile_scanner/scanner/method', 'plugins.flutter.io/path_provider']) {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(MethodChannel(name), (_) async => null);
+    }
     await GoogleFonts.pendingFonts([for (final w in [FontWeight.w400, FontWeight.w500, FontWeight.w700, FontWeight.w800]) GoogleFonts.poppins(fontWeight: w)]);
   });
 
@@ -102,18 +115,18 @@ void main() {
     phone(t);
     await t.pumpWidget(app(MemoryAccount(artist())));
     await settle(t);
-    await tour(t);
+    await tour(t, demo: true);
     await finish(t);
   });
 
-  for (final withMusic in [false, true]) {
-    testWidgets('live app ${withMusic ? 'with music' : 'before the first release'} opens every page', (t) async {
+  for (final (withMusic, digital) in [(false, true), (true, true), (true, false)]) {
+    testWidgets('live app ${withMusic ? 'with music' : 'before the first release'}${digital ? '' : ', from Google Play,'} opens every page', (t) async {
       phone(t);
-      await t.pumpWidget(app(MemoryAccount(artist()), catalogue: serving(withMusic: withMusic)));
+      await t.pumpWidget(app(MemoryAccount(artist()), catalogue: serving(withMusic: withMusic), digital: digital));
       await settle(t);
       expect(find.text('Music is on its way'), withMusic ? findsNothing : findsOneWidget);
       if (withMusic) expect(find.text('Sponsored · Awa Ngo'), findsOneWidget);
-      await tour(t);
+      await tour(t, digital: digital);
       await finish(t);
     });
   }
@@ -298,7 +311,12 @@ void main() {
     t.view.physicalSize = const Size(320, 2400);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
-    final s = await t.runAsync(readyStore);
+    final s = await t.runAsync(() async {
+      final s = await readyStore();
+      await s.loadShows();
+      await s.loadWallet();
+      return s;
+    });
     await t.pumpWidget(ProviderScope(
       overrides: [storeProvider.overrideWith((ref) => s!)],
       child: MaterialApp(theme: buildTheme(), home: const Scaffold(body: AnalyticsPage())),
@@ -307,6 +325,173 @@ void main() {
     expect(find.text('Most played songs'), findsOneWidget);
     expect(find.text('Mont Cameroun Echo'), findsOneWidget);
     expect(find.text('265 of 400'), findsOneWidget);
+    await finish(t);
+  });
+
+  Future<void> press(WidgetTester t, String label) async {
+    final f = find.text(label).last;
+    await t.ensureVisible(f);
+    await t.pump();
+    await t.tap(f);
+    await settle(t);
+  }
+
+  testWidgets('the Google Play version sells tickets and nothing digital', (t) async {
+    phone(t);
+    final account = MemoryAccount(artist()), shop = MemoryShop(account)..answers.addAll(['open', 'paid']);
+    await t.pumpWidget(app(account, catalogue: serving(), shop: shop, digital: false));
+    await settle(t);
+    void nothingForSale(String where) {
+      for (final word in ['FCFA', 'Premium', 'Buy', 'Market']) {
+        expect(find.textContaining(word), findsNothing, reason: '$word on $where');
+      }
+      expect(find.byTooltip('Tip this artist'), findsNothing);
+    }
+
+    await t.tap(find.byIcon(Icons.search).first);
+    await settle(t);
+    nothingForSale('Search');
+    await press(t, 'Home');
+    GoRouter.of(t.element(find.byType(NavigationBar))).push('/album/r-1');
+    await settle(t);
+    nothingForSale('a release');
+    await t.tap(find.byTooltip('More').first);
+    await settle(t);
+    nothingForSale('a menu');
+    await t.tapAt(const Offset(20, 20));
+    await settle(t);
+    GoRouter.of(t.element(find.byType(NavigationBar))).push('/artist/a1');
+    await settle(t);
+    nothingForSale('an artist');
+    await t.tap(find.byTooltip('More').last);
+    await settle(t);
+    await press(t, 'Report this artist');
+    await press(t, 'Send report');
+    expect(find.text('Say what is wrong.'), findsOneWidget);
+    await t.enterText(find.widgetWithText(TextField, 'What is wrong'), 'Not them');
+    await press(t, 'Send report');
+    expect(shop.reports.single, ('a1', 'copyright', 'Not them'));
+    GoRouter.of(t.element(find.byType(NavigationBar))).push('/profile');
+    await settle(t);
+    expect(find.textContaining('See Premium'), findsNothing);
+    await t.pageBack();
+    await settle(t);
+
+    await press(t, 'Shows');
+    await press(t, 'Night in Buea');
+    await t.tap(find.byTooltip('One more'));
+    await t.tap(find.byTooltip('One more'));
+    await settle(t);
+    await press(t, 'Buy, 6,450 FCFA');
+    expect(find.text('2 × Night in Buea'), findsOneWidget);
+    await press(t, 'Pay 6,450 FCFA');
+    expect(find.text('Waiting for MTN or Orange'), findsOneWidget);
+    await t.pump(const Duration(seconds: 6));
+    await settle(t);
+    expect(find.text('Paid. Thank you'), findsOneWidget);
+    await press(t, 'Show my tickets');
+    expect(find.byType(QrImageView), findsWidgets);
+    await press(t, 'Send to a friend');
+    expect(find.text('Cancel it'), findsOneWidget);
+    await finish(t);
+  });
+
+  testWidgets('a payment that is refused says so, and a guest is asked to sign in first', (t) async {
+    phone(t);
+    final account = MemoryAccount(Account.guest(), listener()), shop = MemoryShop(account)..answers.add('failed');
+    await t.pumpWidget(app(account, catalogue: serving(), shop: shop));
+    await settle(t);
+    Future<void> buy() async {
+      GoRouter.of(t.element(find.byType(NavigationBar))).push('/album/r-1');
+      await settle(t);
+      await press(t, 'Buy');
+    }
+
+    await buy();
+    await press(t, 'Sign in or create an account');
+    await press(t, 'Sign in');
+    await t.enterText(find.widgetWithText(TextField, 'Email'), 'awa@example.com');
+    await t.enterText(find.widgetWithText(TextField, 'Password'), 'x');
+    await press(t, 'Sign in');
+    await buy();
+    await press(t, 'Pay 1,000 FCFA');
+    expect(find.textContaining('nothing was bought'), findsOneWidget);
+    expect(find.text('Pay 1,000 FCFA'), findsOneWidget);
+    await finish(t);
+  });
+
+  testWidgets('an artist puts on a show, and lets people in', (t) async {
+    phone(t);
+    final account = MemoryAccount(artist()), shop = MemoryShop(account);
+    account.account!.tickets.add(TicketItem(id: 'k', code: 'ABCD2345WXYZ', evId: 'e-1', type: 'VIP', title: 'Night', date: DateTime(2030)));
+    await t.pumpWidget(app(account, catalogue: serving(), shop: shop, studio: MemoryStudio()));
+    await settle(t);
+    await press(t, 'Create');
+    await press(t, 'Shows');
+    await press(t, 'New show');
+    await t.drag(find.byType(ShowEditor), const Offset(0, -1500));
+    await settle(t);
+    await press(t, 'Send for review');
+    expect(find.text('Give the show a name.'), findsOneWidget);
+    Future<void> type(String label, String text) async {
+      await t.ensureVisible(find.widgetWithText(TextField, label));
+      await t.enterText(find.widgetWithText(TextField, label), text);
+    }
+
+    await t.drag(find.byType(ShowEditor), const Offset(0, 1500));
+    await settle(t);
+    await type('Name of the show', 'Unplugged');
+    await type('Venue', 'Alliance');
+    await type('City', 'Buea');
+    await t.drag(find.byType(ShowEditor), const Offset(0, -1500));
+    await settle(t);
+    await type('Type', 'Standard');
+    await type('Price, FCFA', '50');
+    await type('Seats', '120');
+    await press(t, 'Send for review');
+    expect(find.textContaining('at least 100 FCFA'), findsOneWidget);
+    await type('Price, FCFA', '2000');
+    await press(t, 'Send for review');
+    final made = (await shop.shows()).firstWhere((e) => e.title == 'Unplugged');
+    expect([made.venue, made.cap, made.tiers.single.price, made.status], ['Alliance', 120, 2000, 'review']);
+    expect(find.textContaining('We are checking it'), findsOneWidget);
+
+    Navigator.of(t.element(find.byType(NavigationBar))).push(MaterialPageRoute<void>(builder: (_) => const DoorPage(event: 'e-1', code: '', title: 'Night')));
+    await settle(t);
+    expect(find.text('0 of 1 ticket let in'), findsOneWidget);
+    Future<void> check(String code, String answer) async {
+      await t.enterText(find.widgetWithText(TextField, 'Or type the code'), code);
+      await press(t, 'Check');
+      expect(find.text(answer), findsWidgets);
+    }
+
+    await check('abcd 2345 wxyz', 'Let them in');
+    await check('ABCD2345WXYZ', 'Already used');
+    await check('QQQQ', 'Not a ticket for this show');
+    expect(find.text('1 of 1 ticket let in'), findsOneWidget);
+    await finish(t);
+  });
+
+  testWidgets('an artist adds their number and withdraws', (t) async {
+    phone(t);
+    final account = MemoryAccount(artist()), shop = MemoryShop(account);
+    await t.pumpWidget(app(account, catalogue: serving(), shop: shop, studio: MemoryStudio()));
+    await settle(t);
+    await press(t, 'Create');
+    await press(t, 'Wallet');
+    await press(t, 'Add your number');
+    await t.enterText(find.widgetWithText(TextField, 'Phone number'), '655 12 34 56');
+    await t.enterText(find.widgetWithText(TextField, 'Name on the account'), 'Awa Ngo');
+    await press(t, 'Save');
+    expect(find.textContaining('Enter a full MTN number'), findsOneWidget);
+    await press(t, 'Orange Money');
+    await press(t, 'Save');
+    await press(t, 'Withdraw');
+    await t.enterText(find.widgetWithText(TextField, 'Amount, FCFA'), '10000');
+    await settle(t);
+    expect(find.text('9,850 FCFA'), findsOneWidget);
+    await press(t, 'Withdraw');
+    expect((await shop.wallet()).available, 73700 - 10000);
     await finish(t);
   });
 }

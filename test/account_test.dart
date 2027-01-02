@@ -6,7 +6,6 @@ import 'package:http/testing.dart';
 import 'package:mambanda_music/data/repositories/account_repository.dart';
 import 'package:mambanda_music/data/repositories/live_account_repository.dart';
 import 'package:mambanda_music/data/server.dart';
-import 'package:mambanda_music/state/store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fakes.dart';
@@ -180,29 +179,18 @@ void main() {
     test('starts with nothing of the last one', () async {
       final account = MemoryAccount(artist());
       final s = await readyStore(catalogue: serving(), account: account);
-      s..addPlan()..addTrack('t-1')..toggleLikeT(song)..newPlaylist('Mine');
-      s.addTickets('e-1', {'tk': 1});
-      s.fulfill();
-      s.addReel(caption: 'x', videoName: 'x');
-      s.avail = 500;
+      s..addPlan()..addTrack('t-1')..addTickets('e-1', {'tk': 1});
+      await s.pay();
+      s..addRelease('r-1')..toggleLikeT(song)..newPlaylist('Mine')..addReel(caption: 'x', videoName: 'x');
+      await s.loadWallet();
+      expect([s.prem, s.tickets.length, s.ownedT.length, s.wallet == null], [true, 1, 1, false]);
       await s.signOut();
       account.next = Account(name: 'Paul', email: 'p@b.c', artist: const ArtistProfile(id: 'other', name: 'Paul', state: 'pending'));
       await s.signIn('p@b.c', 'x');
       expect(s.prem, isFalse);
-      expect([s.ownedT, s.ownedR, s.likedT, s.playlists, s.tickets, s.recent, s.cart, s.reels, s.mine, s.ledger, s.methods], everyElement(isEmpty));
-      expect([s.avail, s.pending, s.totalEarn], everyElement(0));
+      expect([s.ownedT, s.ownedR, s.likedT, s.playlists, s.tickets, s.recent, s.cart, s.reels, s.mine, s.shows, s.owed], everyElement(isEmpty));
+      expect([s.wallet, s.student, s.door, s.orderId], everyElement(isNull));
       expect(s.me.name, 'Paul');
-      s.dispose();
-    });
-
-    testWidgets('is not paid money that was clearing for the last one', (t) async {
-      final s = AppStore(account: MemoryAccount(artist()), catalogue: serving(), splash: Duration.zero);
-      await t.pump(Duration.zero);
-      s.ledgerAdd('sale', 900, 'sales', pending: true);
-      expect(s.pending, 900);
-      s.signOut();
-      await t.pump(const Duration(seconds: 30));
-      expect([s.avail, s.pending], [0, 0]);
       s.dispose();
     });
   });

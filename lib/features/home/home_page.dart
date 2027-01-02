@@ -55,10 +55,10 @@ class _HomePageState extends ConsumerState<HomePage> {
         cover: sponsoredRelease.id, path: sponsoredRelease.coverPath, onTap: () => context.push('/album/${sponsoredRelease.id}'),
       ));
     }
-    if (!s.prem) {
+    if (s.sellsMusic && !s.prem) {
       slides.add(_HeroSlide(
-        title: 'Your music, uninterrupted',
-        subtitle: 'Mambanda Premium: no ads and high-quality audio for ${s.money(s.prices.premium.first.price)} a month.',
+        title: 'Play it with no connection',
+        subtitle: 'Premium keeps any song on your phone. ${s.money(s.prices.premium.first.price)} for 30 days.',
         cover: albums.isNotEmpty ? albums.first.id : 'premium', path: albums.firstOrNull?.coverPath,
         onTap: () => context.go('/premium'),
       ));
@@ -85,7 +85,7 @@ class _HomePageState extends ConsumerState<HomePage> {
               const SizedBox(width: 10),
               Expanded(child: Text('Mambanda', style: display(18))),
               const CartFab(),
-              IconButton(onPressed: () => context.push('/profile'), icon: CoverArt('av${s.user?.name}', size: 32, round: true)),
+              IconButton(tooltip: 'Profile and settings', onPressed: () => context.push('/profile'), icon: CoverArt('av${s.user?.name}', size: 32, round: true)),
             ]),
           ),
           Chips(items: const ['All', ...kGenres], value: genre, onChanged: (value) => setState(() => genre = value)),
@@ -139,7 +139,7 @@ class _HomePageState extends ConsumerState<HomePage> {
             const SectionHead('Artists'),
             HScroll(height: 140, children: [for (final a in s.artists.where((a) => a.id != kMe).take(8)) ArtistBubble(a)]),
           ],
-          if (s.events.isNotEmpty) SectionHead('Shows near you', action: 'See all', onAction: () => context.go('/market')),
+          if (s.events.isNotEmpty) SectionHead('Shows', action: 'See all', onAction: () => context.go('/market')),
           for (final e in s.events.take(3)) Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 10), child: EventCard(e)),
         ])),
       ),

@@ -12,6 +12,18 @@ abstract class StoreBase extends ChangeNotifier {
   /// started for the last one can land on the next.
   int person = 0;
 
+  /// True while the app shows invented music instead of the live catalogue.
+  bool demo = true;
+
+  /// Said once at the bottom of the screen, then cleared.
+  String? notice;
+  bool goodNotice = false;
+  void say(String words, {bool good = false}) {
+    notice = words;
+    goodNotice = good;
+    notifyListeners();
+  }
+
   /// Saves a change to the signed-in person's account, in order. [undo] runs
   /// if it could not be saved. Does nothing for a guest.
   void sync(Future<void> Function(AccountRepository account) save, void Function() undo);

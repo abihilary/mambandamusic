@@ -22,6 +22,9 @@ class Server {
   final http.Client _client;
 
   static const base = String.fromEnvironment('MUSIC_SERVER', defaultValue: 'https://vnmmqujmeoamuksgdoqd.supabase.co');
+
+  /// Where payments are made, and where the legal pages are.
+  static const site = String.fromEnvironment('MUSIC_SITE', defaultValue: 'https://music-admin.mambandamarket.com');
   static const _key = 'sb_publishable_ImOqFcjPQ4I7uwlf5UHeOA_ykbjOkgz';
 
   static String? cover(Object? path) => path == null ? null : '$base/storage/v1/object/public/music-covers/${encode(path as String)}';
@@ -29,7 +32,7 @@ class Server {
 
   /// Answers the decoded body. Throws [OfflineException] when nothing answers.
   Future<Object?> send(String method, String url, {Object? body, String? token}) async {
-    final uri = Uri.parse(url.startsWith('https://') ? url : '$base$url');
+    final uri = Uri.parse(url.startsWith('/') ? '$base$url' : url);
     final http.Response res;
     try {
       final q = http.Request(method, uri)

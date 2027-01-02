@@ -30,6 +30,9 @@ TextStyle display(double size,
         color: color,
         letterSpacing: -size * 0.018);
 
+/// For buttons, chips and messages: they do not take the font from the page.
+TextStyle _strong(FontWeight w, {double? size, Color? color}) => GoogleFonts.poppins(fontSize: size, fontWeight: w, color: color);
+
 ThemeData buildTheme() {
   final base = ThemeData.dark(useMaterial3: true);
   final body = GoogleFonts.poppinsTextTheme(base.textTheme)
@@ -80,7 +83,7 @@ ThemeData buildTheme() {
         foregroundColor: C.limeInk,
         minimumSize: const Size(0, 48),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        textStyle: const TextStyle(fontWeight: FontWeight.w800),
+        textStyle: _strong(FontWeight.w700),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
@@ -89,16 +92,14 @@ ThemeData buildTheme() {
         minimumSize: const Size(0, 48),
         side: const BorderSide(color: C.line),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        textStyle: const TextStyle(fontWeight: FontWeight.w800),
+        textStyle: _strong(FontWeight.w700),
       ),
     ),
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: C.s1,
       indicatorColor: C.lime.withAlpha(36),
       height: 68,
-      labelTextStyle: WidgetStateProperty.resolveWith((s) => TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w700,
+      labelTextStyle: WidgetStateProperty.resolveWith((s) => _strong(FontWeight.w700, size: 11,
           color: s.contains(WidgetState.selected) ? C.lime : C.mute)),
       iconTheme: WidgetStateProperty.resolveWith((s) => IconThemeData(
           color: s.contains(WidgetState.selected) ? C.lime : C.mute)),
@@ -108,7 +109,7 @@ ThemeData buildTheme() {
       selectedColor: C.text,
       side: const BorderSide(color: C.line),
       // A chosen chip is light, so its words turn dark.
-      labelStyle: TextStyle(fontWeight: FontWeight.w700, color: WidgetStateColor.resolveWith((on) => on.contains(WidgetState.selected) ? C.bg : C.text)),
+      labelStyle: _strong(FontWeight.w700, color: WidgetStateColor.resolveWith((on) => on.contains(WidgetState.selected) ? C.bg : C.text)),
       shape: const StadiumBorder(),
     ),
     bottomSheetTheme: const BottomSheetThemeData(
@@ -118,12 +119,11 @@ ThemeData buildTheme() {
       shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
     ),
-    snackBarTheme: const SnackBarThemeData(
+    snackBarTheme: SnackBarThemeData(
         backgroundColor: C.text,
-        contentTextStyle:
-            TextStyle(color: Colors.black, fontWeight: FontWeight.w700),
+        contentTextStyle: _strong(FontWeight.w700, size: 14, color: Colors.black),
         behavior: SnackBarBehavior.floating,
-        shape: StadiumBorder()),
+        shape: const StadiumBorder()),
     sliderTheme: const SliderThemeData(
         trackHeight: 3,
         activeTrackColor: C.lime,

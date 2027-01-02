@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/theme.dart';
+import '../../data/problem.dart';
 import '../../state/player_service.dart';
 import '../../state/store.dart';
 import '../../widgets/common.dart';
-import '../auth/welcome_page.dart' show problem;
 import '../studio/artist_form.dart';
 
 /// Name, artist profile, sign-out and account deletion.
@@ -66,7 +66,7 @@ class AccountSection extends ConsumerWidget {
 
   void _delete(BuildContext context, WidgetRef ref, AppStore s) {
     Future<void> music(BuildContext ctx) async {
-      final sure = await confirm(ctx, 'Delete your Music data?', 'Your likes, follows and playlists are deleted for good${s.profile == null ? '' : ', and your artist profile and music are removed from the app'}. This cannot be undone.', ok: 'Delete');
+      final sure = await confirm(ctx, 'Delete your Music data?', 'Your likes, follows and playlists are deleted for good${s.profile == null ? '' : ', and your artist profile and music are removed from the app, with anything left in your wallet below ${s.money(s.prices.minWithdrawal)}'}. Songs, Premium and tickets you bought are lost too. This cannot be undone.', ok: 'Delete');
       if (!sure) return;
       try {
         await ref.read(playerProvider).close();

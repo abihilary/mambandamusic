@@ -97,7 +97,7 @@ class PlayerService extends ChangeNotifier {
   /// connection in the moment between two songs.
   Future<void> _lookAhead() async {
     final n = _following();
-    if (n == null || !queue[n].t.streamed) return;
+    if (n == null || !queue[n].t.streamed || store.keptFile(queue[n].t, queue[n].r) != null) return;
     try {
       _ahead = n;
       await _link(queue[n].t);
@@ -210,8 +210,9 @@ class PlayerService extends ChangeNotifier {
     try {
       // Silence the last song while this one loads.
       if (c.t.streamed && _p.processingState != ProcessingState.completed) await _p.pause();
-      final AudioSource src = c.t.path != null
-          ? AudioSource.file(c.t.path!)
+      final file = c.t.path ?? store.keptFile(c.t, c.r);
+      final AudioSource src = file != null
+          ? AudioSource.file(file)
           : c.t.streamed
           ? AudioSource.uri(await _link(c.t))
           : DemoSource(c.t.id.hashCode & 0xffff, min(c.t.dur, demoCap));

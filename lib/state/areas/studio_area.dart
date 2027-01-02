@@ -64,7 +64,8 @@ mixin StudioArea on CatalogueArea {
     return e == 'jpeg' ? 'jpg' : e;
   }
 
-  Future<String> _sendImage(String folder, File f) async {
+  /// Uploads a picture and answers where it is.
+  Future<String> sendImage(String folder, File f) async {
     final u = FileUpload(bucket: 'music-covers', path: _name(folder, f), file: f);
     await studio!.upload(u, () {});
     return u.path;
@@ -72,7 +73,7 @@ mixin StudioArea on CatalogueArea {
 
   Future<void> saveCover(Release r, File f) async {
     final old = r.coverFile;
-    r.coverFile = await _sendImage(r.id, f);
+    r.coverFile = await sendImage(r.id, f);
     try {
       await studio!.saveRelease(r);
     } catch (_) {
@@ -83,7 +84,7 @@ mixin StudioArea on CatalogueArea {
   }
 
   Future<void> savePhoto(File f) async {
-    await studio!.savePhoto(await _sendImage(meId, f));
+    await studio!.savePhoto(await sendImage(meId, f));
     await reloadAccount();
   }
 

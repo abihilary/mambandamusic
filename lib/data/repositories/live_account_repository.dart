@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
@@ -7,18 +8,22 @@ import 'package:flutter_web_auth_2/flutter_web_auth_2.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models.dart';
+import '../phone_files.dart';
 import '../server.dart';
 import 'account_repository.dart';
 import 'catalogue_repository.dart';
 
 class LiveAccountRepository implements AccountRepository {
-  LiveAccountRepository({Server? server}) : _server = server ?? Server();
+  LiveAccountRepository({Server? server, PhoneFiles? files}) : _server = server ?? Server(), _files = files ?? PhoneFiles();
   final Server _server;
+  final PhoneFiles _files;
+  Server get server => _server;
 
   static const _sessionKey = 'music.session', _guestKey = 'music.guest';
-  static const _scheme = 'com.mambanda.music', _googleReturn = '$_scheme://login-callback';
+  static const scheme = 'com.mambanda.music', _googleReturn = '$scheme://login-callback', _copy = 'account.json';
 
   Map<String, dynamic>? _session, _resetting;
+  int _person = 0; // so an answer for the last person is not kept for the next
   Future<void>? _renewing;
 
   // ------------------------------------------------------------ the session
@@ -38,6 +43,8 @@ class LiveAccountRepository implements AccountRepository {
 
   Future<void> _forget() async {
     _session = null;
+    _person++;
+    unawaited(_files.delete(_copy));
     final p = await SharedPreferences.getInstance();
     // The last three were written by the simulated sign-in.
     for (final k in [_sessionKey, _guestKey, 'user.name', 'user.phone', 'user.role']) {
@@ -137,6 +144,19 @@ class LiveAccountRepository implements AccountRepository {
   }
 
   @override
+  Future<Account?> last() async {
+    final p = await SharedPreferences.getInstance(), raw = p.getString(_sessionKey);
+    if (raw == null) return p.getBool(_guestKey) == true ? Account.guest() : null;
+    try {
+      _session ??= jsonDecode(raw) as Map<String, dynamic>;
+      final kept = await _files.read(_copy);
+      return kept == null ? null : _read(jsonDecode(kept) as Map<String, dynamic>);
+    } catch (_) {
+      return null; // written by another version of the app
+    }
+  }
+
+  @override
   Future<Account> continueAsGuest() async {
     await (await SharedPreferences.getInstance()).setBool(_guestKey, true);
     return Account.guest();
@@ -154,7 +174,7 @@ class LiveAccountRepository implements AccountRepository {
     try {
       back = await FlutterWebAuth2.authenticate(
         url: '${Server.base}/auth/v1/authorize?provider=google&redirect_to=${Uri.encodeComponent(_googleReturn)}&code_challenge=$challenge&code_challenge_method=s256',
-        callbackUrlScheme: _scheme,
+        callbackUrlScheme: scheme,
       );
     } on PlatformException catch (e) {
       if (e.code == 'CANCELED') throw const SignInCancelled();
@@ -211,17 +231,38 @@ class LiveAccountRepository implements AccountRepository {
 
   @override
   Future<Account> reload() async {
-    final a = await signedIn((t) => _server.rpc('music_account', const {}, token: t)) as Map<String, dynamic>;
-    final saved = (a['saved'] as List).cast<Map<String, dynamic>>();
-    Set<String> kind(String k) => {for (final s in saved) if (s['kind'] == k) s['id'] as String};
-    final p = a['artist'] as Map<String, dynamic>?;
+    final who = _person, a = await signedIn((t) => _server.rpc('music_account', const {}, token: t)) as Map<String, dynamic>;
+    final read = _read(a);
+    if (who == _person) unawaited(_files.write(_copy, jsonEncode(a)));
+    return read;
+  }
+
+  static Account _read(Map<String, dynamic> a) {
+    List<Map<String, dynamic>> rows(String k) => ((a[k] as List?) ?? const []).cast<Map<String, dynamic>>();
+    Set<String> kind(String from, String k) => {for (final s in rows(from)) if (s['kind'] == k) s['id'] as String};
+    final p = a['artist'] as Map<String, dynamic>?, m = a['premium'] as Map<String, dynamic>?, st = a['student'] as Map<String, dynamic>?;
     return Account(
       name: a['name'], email: a['email'], wantsArtist: a['wants_artist'],
       artist: p == null
           ? null
           : ArtistProfile(id: p['id'], name: p['name'], genre: p['genre'], city: p['city'], bio: p['bio'], photo: Server.cover(p['photo_path']), state: p['state'], note: p['note'], followers: p['followers']),
-      tracks: kind('track'), releases: kind('release'), artists: kind('artist'),
-      playlists: [for (final l in (a['playlists'] as List).cast<Map<String, dynamic>>()) Playlist(l['id'], l['name'], (l['tracks'] as List).cast<String>().toList())],
+      tracks: kind('saved', 'track'), releases: kind('saved', 'release'), artists: kind('saved', 'artist'),
+      playlists: [for (final l in rows('playlists')) Playlist(l['id'], l['name'], (l['tracks'] as List).cast<String>().toList())],
+      ownedTracks: kind('owned', 'track'), ownedReleases: kind('owned', 'release'),
+      premium: m == null
+          ? null
+          : PremiumPass(
+              tier: m['tier'], until: DateTime.parse(m['until']).toLocal(), mine: m['mine'], places: m['places'] ?? 1, invite: m['invite'], owner: m['owner'] ?? '',
+              members: [for (final x in ((m['members'] as List?) ?? const []).cast<Map<String, dynamic>>()) (id: x['id'] as String, name: x['name'] as String)]),
+      student: st == null ? null : (state: st['state'] as String, note: st['note'] as String),
+      tickets: [
+        for (final t in rows('tickets'))
+          TicketItem(
+            id: t['id'], code: t['code'], evId: t['event_id'], type: t['type'], title: t['title'], date: DateTime.parse(t['starts_at']).toLocal(), venue: t['venue'], city: t['city'], link: t['link'],
+            cover: Server.cover(t['cover_path']), price: t['price'], online: t['online'], used: t['state'] == 'used', listed: t['listed'], gift: t['gift']),
+      ],
+      owed: [for (final o in rows('owed')) Owed(id: o['id'], label: o['label'], amount: o['amount'], state: o['state'], note: o['note'], reference: o['reference'], network: o['network'], phone: o['phone'])],
+      paying: ((a['paying'] as List?) ?? const []).cast<String>(),
     );
   }
 

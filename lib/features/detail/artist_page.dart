@@ -39,10 +39,10 @@ class ArtistPage extends ConsumerWidget {
             pinned: true,
             centerTitle: true,
             expandedHeight: 330,
-            actions: const [CartFab()],
+            actions: [const CartFab(), ReportMenu('artist', a.id, a.name)],
             flexibleSpace: FlexibleSpaceBar(
               title: Text(a.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: display(17)),
-              titlePadding: const EdgeInsetsDirectional.only(start: 72, end: 56, bottom: 16),
+              titlePadding: const EdgeInsetsDirectional.only(start: 72, end: 104, bottom: 16),
               background: Stack(fit: StackFit.expand, children: [
                 CoverArt('av${a.id}', radius: 0, path: a.photo),
                 const DecoratedBox(
@@ -78,7 +78,7 @@ class ArtistPage extends ConsumerWidget {
                     child: Text(following ? 'Following' : 'Follow'),
                   ),
                   const SizedBox(width: 10),
-                  IconButton.outlined(
+                  if (s.sellsMusic) IconButton.outlined(
                     tooltip: 'Tip this artist',
                     onPressed: () => showTip(context, ref, a),
                     icon: const Icon(Icons.volunteer_activism_outlined),
@@ -101,16 +101,10 @@ class ArtistPage extends ConsumerWidget {
             ),
           ),
           if (songs.isNotEmpty) ...[
-            SliverToBoxAdapter(child: SectionHead('Popular', action: s.prem ? null : 'Free account')),
+            const SliverToBoxAdapter(child: SectionHead('Popular')),
             SliverList.builder(
               itemCount: songs.length < 5 ? songs.length : 5,
-              itemBuilder: (context, i) => Stack(children: [
-                TrackTile(songs[i].t, songs[i].r, index: i, showCover: true, queue: songs, queueIndex: i),
-                if (!s.prem)
-                  const Positioned.fill(
-                    child: IgnorePointer(child: ColoredBox(color: Color(0x55000000))),
-                  ),
-              ]),
+              itemBuilder: (context, i) => TrackTile(songs[i].t, songs[i].r, index: i, showCover: true, queue: songs, queueIndex: i),
             ),
           ],
           if (releases.isNotEmpty) ...[
@@ -205,10 +199,7 @@ class ArtistPage extends ConsumerWidget {
           const SliverToBoxAdapter(child: SizedBox(height: 112)),
         ],
       ),
-      bottomNavigationBar: AppBottomArea(
-        selectedIndex: AppBottomArea.lastSelectedIndex,
-        onDestinationSelected: (i) => context.go(appTabRoutes[i]),
-      ),
+      bottomNavigationBar: const AppBottomArea(),
     );
   }
 }

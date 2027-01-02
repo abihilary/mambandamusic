@@ -1,7 +1,7 @@
 name: mambanda_music
 description: Mambanda Music - stream, own, get paid, be there. Market, Distribute and Boost for Cameroon.
 publish_to: "none"
-version: 0.1.0+1
+version: 1.0.0+1
 
 environment:
   sdk: ">=3.5.0 <4.0.0"
@@ -25,6 +25,8 @@ dependencies:
   crypto: ^3.0.0                # proves the Google answer is ours
   flutter_web_auth_2: ^5.1.0    # Google sign-in page
   shared_preferences: ^2.3.2    # session persistence
+  path_provider: ^2.1.0         # songs and tickets kept for no connection
+  url_launcher: ^6.3.0          # privacy, terms, support, online shows
 
 dev_dependencies:
   flutter_test:

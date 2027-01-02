@@ -1,52 +1,77 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/models.dart';
+import '../data/phone_files.dart';
 import '../data/repositories/account_repository.dart';
 import '../data/repositories/catalogue_repository.dart';
 import '../data/repositories/live_account_repository.dart';
 import '../data/repositories/live_catalogue_repository.dart';
+import '../data/repositories/live_shop_repository.dart';
+import '../data/repositories/shop_repository.dart';
 import '../data/repositories/studio_repository.dart';
 import '../data/server.dart';
 import 'areas/boost_area.dart';
 import 'areas/cart_area.dart';
 import 'areas/catalogue_area.dart';
 import 'areas/distribution_area.dart';
-import 'areas/events_area.dart';
+import 'areas/door_area.dart';
 import 'areas/library_area.dart';
-import 'areas/royalties_area.dart';
+import 'areas/offline_area.dart';
 import 'areas/settings_area.dart';
+import 'areas/shop_area.dart';
+import 'areas/shows_area.dart';
 import 'areas/store_base.dart';
 import 'areas/studio_area.dart';
 import 'areas/wallet_area.dart';
 
-export 'areas/cart_area.dart' show Receipt;
+export 'areas/cart_area.dart' show CartArea;
+export 'areas/shop_area.dart' show PayStep;
 export 'areas/studio_area.dart' show SongUpload;
 
 /// `flutter run --dart-define=MUSIC_DEMO=true` shows the invented catalogue.
 const _demo = bool.fromEnvironment('MUSIC_DEMO');
+
+/// Google Play does not let an app take MTN or Orange for songs, Premium, tips
+/// and online shows, or point to another way to pay. So a phone build leaves
+/// them out unless it is made with `--dart-define=MUSIC_DIGITAL=true`, which
+/// must never be uploaded to Google Play.
+const _digital = kIsWeb || _demo || bool.fromEnvironment('MUSIC_DIGITAL');
 final catalogueRepositoryProvider = Provider<CatalogueRepository>((ref) => _demo ? const DemoCatalogueRepository() : LiveCatalogueRepository());
 final accountRepositoryProvider = Provider<AccountRepository>((ref) => _demo ? DemoAccountRepository() : LiveAccountRepository());
 final studioRepositoryProvider = Provider<StudioRepository?>((ref) => switch (ref.read(accountRepositoryProvider)) { final LiveAccountRepository a => LiveStudioRepository(a), _ => null });
+final shopRepositoryProvider = Provider<ShopRepository>((ref) => switch (ref.read(accountRepositoryProvider)) {
+      final LiveAccountRepository a => LiveShopRepository(a),
+      final a => DemoShopRepository(a as DemoAccountRepository),
+    });
+final digitalProvider = Provider<bool>((ref) => _digital);
 final storeProvider = ChangeNotifierProvider<AppStore>((ref) => AppStore(
       catalogue: ref.read(catalogueRepositoryProvider),
       account: ref.read(accountRepositoryProvider),
       studio: ref.read(studioRepositoryProvider),
+      shop: ref.read(shopRepositoryProvider),
+      digital: ref.read(digitalProvider),
     ));
 
 enum LoadState { loading, ready, offline, failed }
 
-/// The app's state. Each area lives in its own file under `areas/`; the ones
-/// that need a server get a repository, starting with catalogue and account.
+/// The app's state. Each area lives in its own file under `areas/`, and talks
+/// to the server through a repository.
 class AppStore extends StoreBase
-    with SettingsArea, CatalogueArea, StudioArea, LibraryArea, WalletArea, CartArea, DistributionArea, BoostArea, EventsArea, RoyaltiesArea {
+    with SettingsArea, CatalogueArea, StudioArea, LibraryArea, OfflineArea, WalletArea, CartArea, ShopArea, ShowsArea, DoorArea, DistributionArea, BoostArea {
   AppStore({
     CatalogueRepository catalogue = const DemoCatalogueRepository(),
     required AccountRepository account,
+    required this.shop,
     this.studio,
+    this.digital = true,
+    PhoneFiles? files,
     this.splash = const Duration(milliseconds: 900),
+    this.hurry = const Duration(seconds: 6),
   })  : _catalogue = catalogue,
-        _account = account {
+        _account = account,
+        files = files ?? PhoneFiles() {
     _tick = Timer.periodic(const Duration(seconds: 3), (_) => campaignTick());
     ready = start();
   }
@@ -57,11 +82,20 @@ class AppStore extends StoreBase
   @override
   final StudioRepository? studio;
   @override
+  final ShopRepository shop;
+  @override
+  final PhoneFiles files;
+  @override
+  final bool digital;
+  @override
   bool get canRelease => profile?.state == 'approved';
 
   /// Shortest time the splash stays up.
   final Duration splash;
-  Timer? _tick;
+
+  /// How long to wait for the server before showing what the phone kept.
+  final Duration hurry;
+  Timer? _tick, _later;
 
   AppUser? user;
   bool get loggedIn => user != null;
@@ -70,8 +104,8 @@ class AppStore extends StoreBase
   ArtistProfile? profile;
   bool wantsArtist = false;
 
-  /// Said once at the bottom of the screen, then cleared.
-  String? notice;
+  /// Showing what the phone kept, because the server did not answer.
+  bool behind = false;
 
   LoadState loadState = LoadState.loading;
   bool get sessionReady => loadState == LoadState.ready;
@@ -87,27 +121,78 @@ class AppStore extends StoreBase
   Future<void> start() async {
     loadState = LoadState.loading;
     notifyListeners();
-    final shown = Future<void>.delayed(splash);
+    final shown = Future<void>.delayed(splash), fresh = _load();
     var result = LoadState.ready;
     try {
-      _apply(await _catalogue.load());
-      final a = await _restore();
-      if (a != null) _enter(a);
-    } on OfflineException {
-      result = LoadState.offline;
+      _show(await fresh.timeout(hurry));
+      behind = false;
     } catch (_) {
-      result = LoadState.failed;
+      if (await _showKept()) {
+        behind = true;
+        _catchUp(fresh);
+      } else {
+        try {
+          _show(await fresh); // it may only have been slow
+        } on OfflineException {
+          result = LoadState.offline;
+        } catch (_) {
+          result = LoadState.failed;
+        }
+      }
     }
     await shown;
     if (disposed) return;
     loadState = result;
-    unawaited(_loadRest());
     if (result == LoadState.ready) {
+      unawaited(_loadRest());
       for (final r in releases) {
         if (r.stores.values.any((v) => v != 'Live')) advanceStores(r);
       }
     }
     notifyListeners();
+  }
+
+  Future<(Catalogue, Account?)> _load() async => (await _catalogue.load(), await _restore());
+
+  void _show((Catalogue, Account?) x) {
+    _apply(x.$1);
+    if (x.$2 != null) _enter(x.$2!);
+  }
+
+  Future<bool> _showKept() async {
+    final c = await _catalogue.last();
+    if (c == null || disposed) return false;
+    _show((c, await _account.last()));
+    return true;
+  }
+
+  /// The slow answer may still come. If not, asks again every now and then.
+  Future<void> _catchUp(Future<(Catalogue, Account?)> fresh) async {
+    final who = person;
+    try {
+      final x = await fresh;
+      if (who != person || disposed) return;
+      behind = false;
+      _apply(x.$1);
+      if (x.$2 != null) {
+        _enter(x.$2!);
+      } else if (user?.guest == false) {
+        _clearPerson(); // signed out somewhere else
+      }
+      notifyListeners();
+      unawaited(_loadRest());
+    } catch (_) {
+      _tryLater();
+    }
+  }
+
+  void _tryLater() {
+    behind = true;
+    _later?.cancel();
+    if (disposed) return;
+    _later = Timer(const Duration(seconds: 20), () async {
+      if (!await refresh()) _tryLater();
+    });
   }
 
   void _apply(Catalogue c) {
@@ -125,6 +210,7 @@ class AppStore extends StoreBase
       if (disposed) return true;
       _apply(c);
       await reloadAccount();
+      behind = false;
       notifyListeners();
       return true;
     } on SignedOutException {
@@ -134,11 +220,26 @@ class AppStore extends StoreBase
     }
   }
 
+  @override
+  Future<void> again() async {
+    try {
+      await reloadAccount();
+    } on SignedOutException {
+      // The welcome screen says so.
+    } catch (_) {
+      _tryLater();
+    }
+  }
+
+  @override
   Future<Uri> songUrl(Track t) => t.file == null ? _catalogue.songUrl(t.id) : studio!.songUrl(t.file!);
 
   /// Called once enough of a song has been heard.
   Future<void> heard(Track t, Release r) async {
-    if (demo) return onStream(t, r);
+    if (demo) {
+      t.plays++;
+      return notifyListeners();
+    }
     if (user == null || user!.guest || !LibraryArea.savable(t.id)) return;
     final who = person;
     for (var tries = 0; tries < 2; tries++) {
@@ -159,14 +260,9 @@ class AppStore extends StoreBase
 
   /// Nobody has earned, liked or advertised anything in the live app yet.
   void clearDemoFigures() {
-    avail = pending = 0;
-    earn.updateAll((_, __) => 0);
-    ledger.clear();
-    methods.clear();
     campaigns.clear();
     likedT.clear();
     following.clear();
-    kyc = 'Not started';
   }
 
   // ------------------------------------------------------------ the person
@@ -189,6 +285,14 @@ class AppStore extends StoreBase
     likedR..clear()..addAll(a.releases);
     following..clear()..addAll(a.artists);
     playlists..clear()..addAll(a.playlists);
+    ownedT..clear()..addAll(a.ownedTracks);
+    ownedR..clear()..addAll(a.ownedReleases);
+    tickets..clear()..addAll(a.tickets);
+    premium = a.premium;
+    student = a.student;
+    owed = a.owed;
+    watchOrders(a.paying);
+    pruneCart();
     final p = a.artist;
     if (p == null) return;
     meId = p.id;
@@ -198,9 +302,14 @@ class AppStore extends StoreBase
 
   /// What the app can show without, so it never holds anything up.
   Future<void> _loadRest() async {
-    if (user == null || user!.guest || demo) return;
+    if (user == null || user!.guest) return;
+    _loadStudio();
+    if (demo) return;
     final who = person;
-    unawaited(loadOwn());
+    await findKept();
+    if (who != person || disposed) return;
+    if (!behind) unawaited(dropKept());
+    unawaited(sendLeftScans());
     try {
       final played = await _account.recent();
       if (who != person || disposed) return;
@@ -210,6 +319,13 @@ class AppStore extends StoreBase
     } catch (_) {
       // Only "recently played" is missing.
     }
+  }
+
+  void _loadStudio() {
+    if (!canRelease) return;
+    unawaited(loadOwn());
+    unawaited(loadWallet());
+    unawaited(loadShows());
   }
 
   /// Opens the app for whoever [who] signs in. What a guest saved on this
@@ -257,16 +373,18 @@ class AppStore extends StoreBase
     clearDemoFigures();
     clearMade();
     clearStudio();
+    clearShop();
+    clearWallet();
+    clearShows();
+    closeDoor();
+    unawaited(forgetKept());
     for (final set in [likedR, ownedT, ownedR]) {
       set.clear();
     }
     recent.clear();
     tickets.clear();
     playlists.clear();
-    cart.clear();
-    doors.clear();
-    plan = 'free';
-    premiumTier = 'individual';
+    premium = null;
     quality = 'auto';
     set['saver'] = false;
   }
@@ -280,8 +398,7 @@ class AppStore extends StoreBase
 
   void _signedOut(SignedOutException e) {
     _clearPerson();
-    notice = e.message;
-    notifyListeners();
+    say(e.message);
   }
 
   @override
@@ -295,7 +412,8 @@ class AppStore extends StoreBase
       _enter(a);
       me.listeners = ownListeners;
       notifyListeners();
-      unawaited(loadOwn());
+      unawaited(dropKept());
+      _loadStudio();
     } on SignedOutException catch (e) {
       if (who == person && !disposed) _signedOut(e);
       rethrow;
@@ -339,8 +457,7 @@ class AppStore extends StoreBase
       } catch (e) {
         if (who != person || disposed) return;
         undo();
-        notice = e is ServerException && e.status == 422 ? e.message : 'Could not save that. Check your connection.';
-        notifyListeners();
+        say(e is ServerException && e.status == 422 ? e.message : 'Could not save that. Check your connection.');
       }
     });
   }
@@ -348,6 +465,7 @@ class AppStore extends StoreBase
   @override
   void dispose() {
     _tick?.cancel();
+    _later?.cancel();
     super.dispose();
   }
 }

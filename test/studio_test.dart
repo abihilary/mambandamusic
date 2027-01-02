@@ -11,6 +11,7 @@ import 'package:mambanda_music/data/models.dart';
 import 'package:mambanda_music/data/repositories/account_repository.dart';
 import 'package:mambanda_music/data/repositories/catalogue_repository.dart';
 import 'package:mambanda_music/data/repositories/live_account_repository.dart';
+import 'package:mambanda_music/data/repositories/shop_repository.dart';
 import 'package:mambanda_music/data/repositories/studio_repository.dart';
 import 'package:mambanda_music/data/server.dart';
 import 'package:mambanda_music/state/store.dart';
@@ -215,7 +216,7 @@ void main() {
   group('an artist', () {
     late MemoryStudio studio;
     Future<AppStore> open({Account? account}) async {
-      final s = AppStore(catalogue: serving(), account: MemoryAccount(account ?? artist()), studio: studio, splash: Duration.zero);
+      final who = MemoryAccount(account ?? artist()), s = AppStore(catalogue: serving(), account: who, shop: DemoShopRepository(who), studio: studio, splash: Duration.zero);
       await s.ready;
       await s.loadOwn();
       return s;
@@ -276,7 +277,7 @@ void main() {
       final t = Track('11111111-1111-4111-8111-111111111111', 'x', 60, 0, streamed: true);
       await s.heard(t, s.releases.first);
       expect(t.plays, counted);
-      expect(s.ledger, isEmpty, reason: 'nobody is paid by the phone');
+      expect(s.avail, 0, reason: 'nobody is paid by the phone');
       s.dispose();
     }
   });

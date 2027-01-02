@@ -12,9 +12,6 @@ mixin CatalogueArea on StoreBase {
   List<ReelPost> reels = [];
   List<HomeSlot> home = [];
 
-  /// True while the app shows invented music instead of the live catalogue.
-  bool demo = true;
-
   Set<String> _fetched = {};
 
   /// The artist profile of the person using the app.
@@ -24,7 +21,6 @@ mixin CatalogueArea on StoreBase {
   /// Forgets what the last person made on this phone.
   void clearMade() {
     releases = releases.where((r) => _fetched.contains(r.id)).toList();
-    events = events.where((e) => _fetched.contains(e.id)).toList();
     reels = reels.where((r) => _fetched.contains(r.id)).toList();
     local.clear();
     meId = kMe;
@@ -37,16 +33,16 @@ mixin CatalogueArea on StoreBase {
 
   /// Replaces what came from the server and keeps what was made on this phone.
   void applyCatalogue(Catalogue c) {
-    final made = _madeHere.where((r) => !_fetched.contains(r.id)).toList(), planned = myEvents.where((e) => !_fetched.contains(e.id)).toList();
+    final made = _madeHere.where((r) => !_fetched.contains(r.id)).toList();
     final filmed = reels.where((r) => r.artistId == meId && !_fetched.contains(r.id)).toList();
     demo = c.demo;
     home = c.home;
     artists = c.artists;
     releases = [...made, ...c.releases];
-    events = [...planned, ...c.events];
+    events = c.events;
     moods = c.moods;
     reels = [...filmed, ...c.reels];
-    _fetched = {for (final r in c.releases) r.id, for (final e in c.events) e.id, for (final r in c.reels) r.id};
+    _fetched = {for (final r in c.releases) r.id, for (final r in c.reels) r.id};
     me = artists.where((a) => a.id == meId).firstOrNull ?? me;
   }
 
@@ -90,5 +86,4 @@ mixin CatalogueArea on StoreBase {
   List<Release> get live => releases.where((r) => r.status == 'Live').toList();
   List<Release> get _madeHere => releases.where((r) => r.artistId == meId).toList();
   List<Release> get mine => _madeHere;
-  List<EventItem> get myEvents => events.where((e) => e.artistId == meId).toList();
 }

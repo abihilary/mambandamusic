@@ -6,13 +6,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/fmt.dart';
 import '../../core/pick.dart';
 import '../../core/theme.dart';
+import '../../data/problem.dart';
 import '../../data/models.dart';
 import '../../data/seed.dart' show kGenres;
 import '../../state/player_service.dart';
 import '../../state/store.dart';
 import '../../widgets/common.dart';
 import '../../widgets/cover.dart';
-import '../auth/welcome_page.dart' show problem;
 
 /// An artist's draft: details, cover and songs, then off for review.
 class ReleaseEditor extends ConsumerStatefulWidget {
