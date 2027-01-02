@@ -15,7 +15,7 @@ class LiveCatalogueRepository implements CatalogueRepository {
     return Catalogue(
       demo: false,
       artists: [
-        for (final a in _rows(c['artists'])) Artist(a['id'], a['name'], a['genre'], a['city'], 0, 0, a['bio'], photo: Server.cover(a['photo_path'])),
+        for (final a in _rows(c['artists'])) Artist(a['id'], a['name'], a['genre'], a['city'], a['followers'] ?? 0, 0, a['bio'], photo: Server.cover(a['photo_path'])),
       ],
       releases: [
         for (final r in _rows(c['releases']))
@@ -23,7 +23,7 @@ class LiveCatalogueRepository implements CatalogueRepository {
             id: r['id'], artistId: r['artist_id'], title: r['title'], type: RType.values.byName(r['kind']), genre: r['genre'],
             year: DateTime.parse(r['release_at']).toLocal().year, date: DateTime.parse(r['release_at']).toLocal(),
             price: r['price'], desc: r['description'], coverPath: Server.cover(r['cover_path']),
-            tracks: [for (final t in _rows(r['tracks'])) Track(t['id'], t['title'], t['duration_s'], 0, price: t['price'], streamed: true)],
+            tracks: [for (final t in _rows(r['tracks'])) Track(t['id'], t['title'], t['duration_s'], t['plays'] ?? 0, price: t['price'], streamed: true)],
           ),
       ],
       events: [
@@ -49,7 +49,6 @@ class LiveCatalogueRepository implements CatalogueRepository {
   Future<Uri> songUrl(String trackId) async {
     final path = await _server.rpc('music_song_path', {'p_track': trackId}) as String?;
     if (path == null) throw Exception('This song is not available');
-    final signed = await _server.send('POST', '/storage/v1/object/sign/music-audio/${Server.encode(path)}', body: {'expiresIn': 3600}) as Map<String, dynamic>;
-    return Uri.parse('${Server.base}/storage/v1${signed['signedURL']}');
+    return _server.signSong(path);
   }
 }

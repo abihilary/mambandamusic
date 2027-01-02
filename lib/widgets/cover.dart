@@ -17,7 +17,7 @@ class CoverArt extends StatelessWidget {
     final drawn = CustomPaint(painter: _P(seed));
     final child = path == null
         ? drawn
-        : path!.startsWith('https://')
+        : path!.startsWith('http')
         ? Image.network(path!, fit: BoxFit.cover, cacheWidth: size == null ? null : (size! * MediaQuery.devicePixelRatioOf(context)).round(), errorBuilder: (_, __, ___) => drawn, loadingBuilder: (_, image, progress) => progress == null ? image : drawn)
         : Image.file(File(path!), fit: BoxFit.cover, errorBuilder: (_, __, ___) => drawn);
     final r = round ? BorderRadius.circular(999) : BorderRadius.circular(radius);

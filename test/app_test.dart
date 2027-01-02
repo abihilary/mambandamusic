@@ -4,18 +4,23 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:mambanda_music/app.dart';
 import 'package:mambanda_music/core/theme.dart';
+import 'package:mambanda_music/data/models.dart';
 import 'package:mambanda_music/data/repositories/account_repository.dart';
 import 'package:mambanda_music/data/repositories/catalogue_repository.dart';
+import 'package:mambanda_music/data/repositories/studio_repository.dart';
 import 'package:mambanda_music/features/studio/analytics_page.dart';
+import 'package:mambanda_music/features/studio/release_editor.dart';
 import 'package:mambanda_music/state/store.dart';
 
 import 'fakes.dart';
+import 'studio_test.dart' show MemoryStudio;
 import 'live_catalogue_test.dart' show serving;
 
-Widget app(MemoryAccount account, {CatalogueRepository catalogue = const DemoCatalogueRepository()}) => ProviderScope(
+Widget app(MemoryAccount account, {CatalogueRepository catalogue = const DemoCatalogueRepository(), StudioRepository? studio}) => ProviderScope(
       overrides: [
         accountRepositoryProvider.overrideWithValue(account),
         catalogueRepositoryProvider.overrideWithValue(catalogue),
+        studioRepositoryProvider.overrideWithValue(studio),
       ],
       child: const MambandaApp(),
     );
@@ -192,6 +197,47 @@ void main() {
       expect(account.account, isNull);
       await finish(t);
     });
+  });
+
+  testWidgets('an artist makes a release, reads why it came back, and sends it again', (t) async {
+    phone(t);
+    final studio = MemoryStudio();
+    await t.pumpWidget(app(MemoryAccount(artist()), catalogue: serving(), studio: studio));
+    await settle(t);
+    Future<void> press(String label) async {
+      final f = find.text(label).last;
+      await t.ensureVisible(f);
+      await t.pump();
+      await t.tap(f);
+      await settle(t);
+    }
+    await press('Create');
+    await press('Releases');
+    await press('New release');
+    await press('Save and add songs');
+    expect(find.text('Give your release a title.'), findsOneWidget);
+    await t.enterText(find.widgetWithText(TextField, 'Title'), 'Buea Nights');
+    await settle(t);
+    await press('Save and add songs');
+    expect(find.text('Add songs'), findsOneWidget);
+    studio.releases.single
+      ..tracks.add(Track('11111111-1111-4111-8111-111111111111', 'One', 90, 0, streamed: true, file: 'a/b.mp3'))
+      ..status = 'Needs changes'
+      ..note = 'The cover has a web address on it';
+    await t.pageBack();
+    await settle(t);
+    await t.fling(find.text('New release'), const Offset(0, 400), 1500);
+    await settle(t);
+    await press('Buea Nights');
+    expect(find.text('The cover has a web address on it'), findsOneWidget);
+    await t.drag(find.byType(ReleaseEditor), const Offset(0, -900));
+    await settle(t);
+    await press('Send for review');
+    await press('Send');
+    expect(find.text('We are checking it'), findsOneWidget);
+    await press('Take back');
+    expect(studio.releases.single.status, 'Draft');
+    await finish(t);
   });
 
   testWidgets('analytics shows real totals and fits a small phone', (t) async {

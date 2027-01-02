@@ -1,5 +1,6 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import '../../core/pick.dart';
 import '../../core/theme.dart';
 import '../../widgets/common.dart';
 
@@ -41,14 +42,14 @@ class _RightsPageState extends State<RightsPage> {
   String? _emailValid(String? v) => v == null || !v.contains('@') || !v.contains('.') ? 'Enter a valid email address' : null;
 
   Future<void> _pickAudio() async {
-    final result = await FilePicker.platform.pickFiles(type: FileType.audio, allowMultiple: _releaseType != 'Song');
-    if (result == null || result.files.isEmpty) return;
+    final files = await pickSongs(several: _releaseType != 'Song');
+    if (files.isEmpty || !mounted) return;
     setState(() {
       if (_releaseType == 'Song') {
-        _audioFiles..clear()..add(result.files.first);
-        if (_work.text.trim().isEmpty) _work.text = _withoutExtension(result.files.first.name);
+        _audioFiles..clear()..add(files.first);
+        if (_work.text.trim().isEmpty) _work.text = _withoutExtension(files.first.name);
       } else {
-        for (final file in result.files) {
+        for (final file in files) {
           if (!_audioFiles.any((existing) => existing.name == file.name && existing.size == file.size)) _audioFiles.add(file);
         }
         _syncTrackTitles();

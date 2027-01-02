@@ -69,7 +69,8 @@ class Track {
   String isrc;
   String? path; // real audio file on device (uploaded or local)
   final bool streamed; // played from the music server
-  Track(this.id, this.title, this.dur, this.plays, {this.price = 300, this.isrc = '', this.path, this.streamed = false});
+  final String? file; // where the server keeps an artist's own song
+  Track(this.id, this.title, this.dur, this.plays, {this.price = 300, this.isrc = '', this.path, this.streamed = false, this.file});
 }
 
 class Split {
@@ -88,12 +89,14 @@ class Release {
   List<Split> splits;
   Map<String, String> stores; // store -> Submitted | In review | Live
   String? coverPath;
+  String? coverFile; // where the server keeps an artist's own cover
+  String note; // what staff asked to change
   bool local; // on-device pseudo release
   Release({
     required this.id, required this.artistId, required this.title, required this.type, required this.genre,
     required this.year, required this.tracks, this.status = 'Live', this.plan = 'mambanda', this.sales = 0,
     int? price, DateTime? date, List<Split>? splits, Map<String, String>? stores, this.upc = '', this.desc = '',
-    this.coverPath, this.local = false,
+    this.coverPath, this.coverFile, this.note = '', this.local = false,
   })  : price = price ?? type.basePrice,
         date = date ?? DateTime.now(),
         splits = splits ?? [],

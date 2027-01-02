@@ -1,9 +1,8 @@
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:just_audio/just_audio.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import '../../core/fmt.dart';
+import '../../core/pick.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../state/player_service.dart';
@@ -23,20 +22,9 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
   static const tabs = ['Liked', 'Bought', 'Tickets', 'Playlists', 'On this device'];
 
   Future<void> _pick() async {
-    final res = await FilePicker.platform.pickFiles(type: FileType.audio, allowMultiple: true);
-    if (res == null) return;
-    final out = <({String path, String name, int sec})>[];
-    for (final f in res.files) {
-      if (f.path == null) continue;
-      var sec = 0;
-      try {
-        final p = AudioPlayer();
-        final d = await p.setFilePath(f.path!);
-        sec = d?.inSeconds ?? 0;
-        await p.dispose();
-      } catch (_) {}
-      out.add((path: f.path!, name: f.name, sec: sec));
-    }
+    final files = await pickSongs();
+    if (files.isEmpty) return;
+    final out = [for (final f in files) (path: f.path!, name: f.name, sec: await songLength(f.path!))];
     final n = await ref.read(storeProvider).addLocalFiles(out);
     if (mounted) toast(context, n == 1 ? '1 song added' : '$n songs added');
   }

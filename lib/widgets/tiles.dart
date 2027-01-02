@@ -105,7 +105,7 @@ class _TrackTileState extends ConsumerState<TrackTile> {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w800, color: on ? C.lime : C.text)),
-              Text('${s.artist(r.artistId).name}${t.plays > 0 ? ' - ${compact(t.plays)} plays' : ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: C.mute)),
+              Text('${s.artist(r.artistId).name}${t.plays > 0 ? ' - ${compact(t.plays)} ${t.plays == 1 ? 'play' : 'plays'}' : ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: C.mute)),
             ]),
           ),
           if (widget.trailing != null) widget.trailing!,

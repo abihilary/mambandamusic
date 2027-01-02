@@ -51,5 +51,28 @@ class Server {
     throw ServerException('${m['message'] ?? m['msg'] ?? m['error_description'] ?? 'Something went wrong. Try again.'}', status: res.statusCode, code: '${m['error_code'] ?? m['code'] ?? ''}');
   }
 
+  /// A link that plays a song file for an hour, if this person may hear it.
+  Future<Uri> signSong(String path, {String? token}) async {
+    final signed = await send('POST', '/storage/v1/object/sign/music-audio/${encode(path)}', body: {'expiresIn': 3600}, token: token) as Map<String, dynamic>;
+    return Uri.parse('$base/storage/v1${signed['signedURL']}');
+  }
+
+  /// Sends bytes rather than JSON, and answers whatever the server said.
+  Future<http.Response> raw(String method, String url, {required String token, Map<String, String> headers = const {}, Stream<List<int>>? body, int length = 0}) async {
+    final q = http.StreamedRequest(method, Uri.parse('$base$url'))
+      ..headers.addAll({'apikey': _key, 'Authorization': 'Bearer $token', ...headers})
+      ..contentLength = length;
+    try {
+      final answer = _client.send(q).timeout(const Duration(minutes: 10));
+      // A dropped connection shows up in the answer, so ignore it here.
+      unawaited(q.sink.addStream(body ?? const Stream.empty()).then((_) => q.sink.close()).catchError((_) => q.sink.close()));
+      return await http.Response.fromStream(await answer).timeout(const Duration(minutes: 1));
+    } on TimeoutException {
+      throw const OfflineException();
+    } on http.ClientException {
+      throw const OfflineException();
+    }
+  }
+
   Future<Object?> rpc(String name, Map<String, Object?> args, {String? token}) => send('POST', '/rest/v1/rpc/$name', body: args, token: token);
 }

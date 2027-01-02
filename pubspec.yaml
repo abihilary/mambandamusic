@@ -13,6 +13,7 @@ dependencies:
   flutter_riverpod: ^2.6.1      # state management
   go_router: ^14.6.0            # declarative routing, shell routes
   just_audio: ^0.9.40           # playback (files, streams, custom sources)
+  audio_service: ^0.18.15       # background play and lock-screen controls
   audio_session: ^0.1.21        # audio focus / interruptions
   file_picker: ^8.1.2           # local songs, cover art, audio uploads
   google_fonts: ^6.2.1          # Poppins typography

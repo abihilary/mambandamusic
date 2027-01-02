@@ -70,6 +70,12 @@ abstract interface class AccountRepository {
   Future<void> deletePlaylist(String id);
   Future<void> applyAsArtist({required String name, required String genre, required String city, required String bio});
 
+  /// Tells the server a song was listened to. Answers whether it counted.
+  Future<bool> played(String trackId);
+
+  /// Releases this person played last, newest first.
+  Future<List<String>> recent();
+
   /// Deletes what Music holds. The Mambanda account stays.
   Future<void> deleteMusicData();
 
@@ -118,6 +124,10 @@ class DemoAccountRepository implements AccountRepository {
     final a = account!;
     account = Account(name: a.name, email: a.email, artist: ArtistProfile(id: kMe, name: name, genre: genre, city: city, bio: bio));
   }
+  @override
+  Future<bool> played(String trackId) async => true;
+  @override
+  Future<List<String>> recent() async => const [];
   @override
   Future<void> deleteMusicData() => signOut();
   @override

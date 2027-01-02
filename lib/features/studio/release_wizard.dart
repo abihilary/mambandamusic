@@ -1,8 +1,8 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart' hide Split;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:just_audio/just_audio.dart';
 import '../../core/fmt.dart';
+import '../../core/pick.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../data/seed.dart';
@@ -11,6 +11,7 @@ import '../../state/store.dart';
 import '../../widgets/common.dart';
 import '../../widgets/cover.dart';
 
+/// The demo's release steps; the live app uses ReleaseEditor.
 /// Six steps: details, songs (real file upload with preview), cover, splits, distribution plan, review.
 class ReleaseWizard extends ConsumerStatefulWidget {
   const ReleaseWizard({super.key, this.edit});
@@ -38,14 +39,9 @@ class _ReleaseWizardState extends ConsumerState<ReleaseWizard> {
   }
 
   Future<void> _pickSongs() async {
-    final res = await FilePicker.platform.pickFiles(type: FileType.audio, allowMultiple: true);
-    if (res == null) return;
-    for (final f in res.files) {
-      if (f.path == null) continue;
-      var sec = 0;
-      try { final p = AudioPlayer(); final d = await p.setFilePath(f.path!); sec = d?.inSeconds ?? 0; await p.dispose(); } catch (_) {}
+    for (final f in await pickSongs()) {
       final n = r.tracks.length + 1;
-      r.tracks.add(Track('${r.id}t$n', f.name.replaceAll(RegExp(r'\.[^.]+$'), '').replaceAll(RegExp(r'[_-]+'), ' '), sec, 0, price: r.type == RType.single ? 300 : 300, path: f.path, isrc: 'CM-MMB-26-${10000 + n * 137}'));
+      r.tracks.add(Track('${r.id}t$n', songTitle(f.name), await songLength(f.path!), 0, path: f.path, isrc: 'CM-MMB-26-${10000 + n * 137}'));
     }
     setState(() {});
   }

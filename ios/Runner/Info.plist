@@ -29,6 +29,8 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<key>NSAppleMusicUsageDescription</key>
+	<string>Mambanda lets you add songs that are on your phone.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Mambanda uses the camera to scan ticket codes at the door of your show.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
@@ -58,6 +60,10 @@
 	</dict>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>audio</string>
+	</array>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>
 	<key>UIMainStoryboardFile</key>

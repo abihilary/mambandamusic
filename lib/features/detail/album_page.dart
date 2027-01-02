@@ -46,7 +46,7 @@ class AlbumPage extends ConsumerWidget {
             const SizedBox(height: 6),
             GestureDetector(onTap: () => context.push('/artist/${a.id}'), child: Text(a.name, style: const TextStyle(color: C.lime, fontWeight: FontWeight.w900, fontSize: 15))),
             const SizedBox(height: 4),
-            Text('${r.type.label} - ${r.genre} - ${r.year} - ${r.tracks.length} songs, ${mmss(r.totalSec)}', style: const TextStyle(color: C.mute)),
+            Text('${r.type.label} - ${r.genre} - ${r.year} - ${r.tracks.length} ${r.tracks.length == 1 ? 'song' : 'songs'}, ${mmss(r.totalSec)}', style: const TextStyle(color: C.mute)),
             if (r.desc.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: Text(r.desc, style: const TextStyle(color: C.mute, height: 1.4))),
             const SizedBox(height: 16),
             Row(children: [

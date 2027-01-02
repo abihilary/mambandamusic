@@ -59,7 +59,8 @@ class LiveAccountRepository implements AccountRepository {
   /// One renewal at a time: each one replaces the key the next would use.
   Future<void> _renewOnce() => _renewing ??= _renew().whenComplete(() => _renewing = null);
 
-  Future<T> _signedIn<T>(Future<T> Function(String token) call) async {
+  /// Runs [call] with the person's key, renewing it when needed.
+  Future<T> signedIn<T>(Future<T> Function(String token) call) async {
     if (_session == null) throw const SignedOutException();
     if (DateTime.now().millisecondsSinceEpoch >= (_session!['expires_at'] as int)) await _renewOnce();
     try {
@@ -83,7 +84,7 @@ class LiveAccountRepository implements AccountRepository {
     }
   }
 
-  Future<void> _rpc(String name, [Map<String, Object?> args = const {}]) => _signedIn((t) => _server.rpc(name, args, token: t));
+  Future<void> _rpc(String name, [Map<String, Object?> args = const {}]) => signedIn((t) => _server.rpc(name, args, token: t));
 
   // ------------------------------------------------------------ signing in
 
@@ -210,7 +211,7 @@ class LiveAccountRepository implements AccountRepository {
 
   @override
   Future<Account> reload() async {
-    final a = await _signedIn((t) => _server.rpc('music_account', const {}, token: t)) as Map<String, dynamic>;
+    final a = await signedIn((t) => _server.rpc('music_account', const {}, token: t)) as Map<String, dynamic>;
     final saved = (a['saved'] as List).cast<Map<String, dynamic>>();
     Set<String> kind(String k) => {for (final s in saved) if (s['kind'] == k) s['id'] as String};
     final p = a['artist'] as Map<String, dynamic>?;
@@ -236,10 +237,14 @@ class LiveAccountRepository implements AccountRepository {
   Future<void> applyAsArtist({required String name, required String genre, required String city, required String bio}) =>
       _rpc('music_artist_apply', {'d': {'name': name, 'genre': genre, 'city': city, 'bio': bio}});
   @override
+  Future<bool> played(String trackId) async => await signedIn((t) => _server.rpc('music_play', {'p_track': trackId}, token: t)) == true;
+  @override
+  Future<List<String>> recent() async => (await signedIn((t) => _server.rpc('music_recent', const {}, token: t)) as List).cast<String>();
+  @override
   Future<void> deleteMusicData() async {
     await _rpc('music_leave');
     await signOut();
   }
   @override
-  Future<void> requestAccountDeletion() => _signedIn((t) => _server.send('POST', 'https://api.mambandamarket.com/account/request-deletion', body: {'locale': 'en'}, token: t));
+  Future<void> requestAccountDeletion() => signedIn((t) => _server.send('POST', 'https://api.mambandamarket.com/account/request-deletion', body: {'locale': 'en'}, token: t));
 }

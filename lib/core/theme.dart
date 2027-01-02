@@ -103,12 +103,13 @@ ThemeData buildTheme() {
       iconTheme: WidgetStateProperty.resolveWith((s) => IconThemeData(
           color: s.contains(WidgetState.selected) ? C.lime : C.mute)),
     ),
-    chipTheme: const ChipThemeData(
+    chipTheme: ChipThemeData(
       backgroundColor: C.s2,
       selectedColor: C.text,
-      side: BorderSide(color: C.line),
-      labelStyle: TextStyle(fontWeight: FontWeight.w700),
-      shape: StadiumBorder(),
+      side: const BorderSide(color: C.line),
+      // A chosen chip is light, so its words turn dark.
+      labelStyle: TextStyle(fontWeight: FontWeight.w700, color: WidgetStateColor.resolveWith((on) => on.contains(WidgetState.selected) ? C.bg : C.text)),
+      shape: const StadiumBorder(),
     ),
     bottomSheetTheme: const BottomSheetThemeData(
       backgroundColor: C.s1,

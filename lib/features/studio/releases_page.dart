@@ -7,6 +7,7 @@ import '../../data/models.dart';
 import '../../state/store.dart';
 import '../../widgets/common.dart';
 import '../../widgets/cover.dart';
+import 'own_releases.dart';
 import 'release_wizard.dart';
 import 'studio_page.dart';
 
@@ -15,6 +16,7 @@ class ReleasesPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ref.watch(storeProvider);
+    if (s.studio != null) return const OwnReleases();
     final list = s.mine;
     return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 30), children: [
       FilledButton.icon(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ReleaseWizard())), icon: const Icon(Icons.add), label: const Text('New release')),
@@ -32,7 +34,7 @@ class ReleasesPage extends ConsumerWidget {
                 Text(r.title, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
                 Text('${r.type.label} - ${r.tracks.length} songs - ${fmtDate(r.date)}', style: const TextStyle(color: C.mute, fontSize: 12)),
                 const SizedBox(height: 6),
-                Row(children: [StatusPill(r.status), const SizedBox(width: 6), Pill(r.plan == 'mambanda' ? 'Mambanda only' : r.plan == 'all' ? 'All stores' : 'Managed', color: C.mute)]),
+                Text('${r.status} · ${r.plan == 'mambanda' ? 'Mambanda only' : r.plan == 'all' ? 'All stores' : 'Managed'}', style: TextStyle(color: statusColor(r.status), fontSize: 13, fontWeight: FontWeight.w700)),
               ])),
             ]),
             if (r.status != 'Draft') ...[

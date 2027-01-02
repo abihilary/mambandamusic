@@ -1,9 +1,14 @@
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/pick.dart';
 import '../../core/theme.dart';
 import '../../data/repositories/account_repository.dart';
 import '../../state/store.dart';
 import '../../widgets/common.dart';
+import '../../widgets/cover.dart';
 import '../auth/welcome_page.dart' show problem;
 
 /// What Studio shows someone without an artist profile that can be used.
@@ -67,11 +72,33 @@ class _ArtistFormState extends ConsumerState<ArtistForm> {
     if (mounted) setState(() => _busy = false);
   }
 
+  Future<void> _photo() async {
+    final path = await pickImage();
+    if (path == null) return;
+    final wrong = await imageProblem(path, side: 600, square: false);
+    if (!mounted) return;
+    setState(() { _error = wrong; _busy = wrong == null; });
+    if (wrong != null) return;
+    try {
+      await ref.read(storeProvider).savePhoto(File(path));
+      if (mounted) toast(context, 'Photo saved');
+    } catch (e) {
+      if (mounted) setState(() => _error = problem(e));
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
   @override
   Widget build(BuildContext context) {
+    final photo = ref.watch(storeProvider).profile?.photo;
     final fixed = _was?.state == 'approved';
     Widget gap(Widget w) => Padding(padding: const EdgeInsets.only(bottom: 14), child: w);
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      if (fixed && !kIsWeb && ref.read(storeProvider).studio != null) gap(Row(children: [
+        CoverArt(_was!.id, size: 72, path: photo, round: true),
+        const SizedBox(width: 16),
+        OutlinedButton(onPressed: _busy ? null : _photo, child: Text(photo == null ? 'Add a photo' : 'Change photo')),
+      ])),
       gap(TextField(controller: _name, enabled: !fixed, maxLength: 120, textCapitalization: TextCapitalization.words, decoration: InputDecoration(labelText: 'Artist name', counterText: '', helperText: fixed ? 'Contact us to change an approved name.' : null))),
       gap(DropdownButtonFormField<String>(
         initialValue: _genre, dropdownColor: C.s2, decoration: const InputDecoration(labelText: 'Genre'),

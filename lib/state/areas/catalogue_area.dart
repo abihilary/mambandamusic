@@ -37,7 +37,7 @@ mixin CatalogueArea on StoreBase {
 
   /// Replaces what came from the server and keeps what was made on this phone.
   void applyCatalogue(Catalogue c) {
-    final made = mine.where((r) => !_fetched.contains(r.id)).toList(), planned = myEvents.where((e) => !_fetched.contains(e.id)).toList();
+    final made = _madeHere.where((r) => !_fetched.contains(r.id)).toList(), planned = myEvents.where((e) => !_fetched.contains(e.id)).toList();
     final filmed = reels.where((r) => r.artistId == meId && !_fetched.contains(r.id)).toList();
     demo = c.demo;
     home = c.home;
@@ -73,7 +73,7 @@ mixin CatalogueArea on StoreBase {
 
   /// Stands in for a show with no artist, or an artist no longer listed.
   static final _house = Artist('', 'Mambanda', '', '', 0, 0, '');
-  Release? rel(String id) => releases.where((r) => r.id == id).firstOrNull;
+  Release? rel(String id) => releases.where((r) => r.id == id).firstOrNull ?? mine.where((r) => r.id == id).firstOrNull;
   EventItem? ev(String id) => events.where((e) => e.id == id).firstOrNull;
   (Track, Release)? trackById(String id) {
     for (final r in releases) {
@@ -88,6 +88,7 @@ mixin CatalogueArea on StoreBase {
   }
 
   List<Release> get live => releases.where((r) => r.status == 'Live').toList();
-  List<Release> get mine => releases.where((r) => r.artistId == meId).toList();
+  List<Release> get _madeHere => releases.where((r) => r.artistId == meId).toList();
+  List<Release> get mine => _madeHere;
   List<EventItem> get myEvents => events.where((e) => e.artistId == meId).toList();
 }

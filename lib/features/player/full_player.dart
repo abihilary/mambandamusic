@@ -82,7 +82,7 @@ class _FullPlayerState extends ConsumerState<FullPlayer> {
         ]),
         const SizedBox(height: 6),
         Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-          TextButton.icon(onPressed: () => showQuality(context, ref), icon: const Icon(Icons.graphic_eq, size: 18), label: Text('${s.kbps} kbps')),
+          if (s.demo) TextButton.icon(onPressed: () => showQuality(context, ref), icon: const Icon(Icons.graphic_eq, size: 18), label: Text('${s.kbps} kbps')),
           TextButton.icon(onPressed: () => _sleep(context, p), icon: const Icon(Icons.bedtime_outlined, size: 18), label: Text(p.sleepLeft == null ? 'Sleep timer' : mmss(p.sleepLeft!.inSeconds))),
           TextButton.icon(onPressed: () => _queue(context, p, s), icon: const Icon(Icons.queue_music, size: 18), label: const Text('Queue')),
         ]),

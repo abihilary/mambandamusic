@@ -175,7 +175,7 @@ void showAddToPlaylist(BuildContext context, WidgetRef ref, String trackId) {
           Padding(padding: const EdgeInsets.all(20), child: Align(alignment: Alignment.centerLeft, child: Text('Add to playlist', style: display(17)))),
           Flexible(child: ListView(shrinkWrap: true, children: [
             for (final p in s.playlists)
-              ListTile(leading: const Icon(Icons.queue_music), title: Text(p.name), subtitle: Text('${p.ids.length} songs'), onTap: () { s.addToPlaylist(p, trackId); Navigator.pop(ctx); toast(context, 'Added to ${p.name}'); }),
+              ListTile(leading: const Icon(Icons.queue_music), title: Text(p.name), subtitle: Text('${p.ids.length} ${p.ids.length == 1 ? 'song' : 'songs'}'), onTap: () { s.addToPlaylist(p, trackId); Navigator.pop(ctx); toast(context, 'Added to ${p.name}'); }),
           ])),
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
